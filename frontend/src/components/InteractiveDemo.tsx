@@ -137,22 +137,22 @@ const REGIME_UI: Record<
   converging: {
     label: 'Converging',
     detail: 'Monotone decay toward the minimum',
-    classes: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
+    classes: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   },
   damped: {
     label: 'Converging (oscillating)',
     detail: 'Overshoots each step but contracts',
-    classes: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
+    classes: 'border-amber-200 bg-amber-50 text-amber-800',
   },
   boundary: {
     label: 'Marginal',
     detail: 'Bounces forever at the stability limit',
-    classes: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
+    classes: 'border-amber-200 bg-amber-50 text-amber-800',
   },
   diverging: {
     label: 'Diverging',
     detail: 'Each step overshoots by more than it corrects',
-    classes: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
+    classes: 'border-rose-200 bg-rose-50 text-rose-800',
   },
 };
 
@@ -300,7 +300,7 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
   /* ---- Render ------------------------------------------------------------ */
 
   return (
-    <div className="space-y-6 text-zinc-100">
+    <div className="space-y-6 text-neutral-900">
       {/* Status strip */}
       <div className="flex flex-wrap items-center gap-3">
         <span
@@ -315,18 +315,18 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
           )}
           {regimeUi.label}
         </span>
-        <span className="text-xs text-zinc-500">{regimeUi.detail}</span>
+        <span className="text-xs text-neutral-500">{regimeUi.detail}</span>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
         {/* Controls ------------------------------------------------------- */}
-        <div className="space-y-5 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4">
+        <div className="space-y-5 rounded-2xl border border-neutral-200/80 bg-white p-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-zinc-200">Parameters</h3>
+            <h3 className="text-sm font-semibold text-neutral-900">Parameters</h3>
             <button
               type="button"
               onClick={reset}
-              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-300 transition-colors hover:border-cyan-500/50 hover:text-cyan-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="inline-flex items-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-700 transition-colors hover:border-neutral-400 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
               Reset
@@ -334,7 +334,7 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
           </div>
 
           {parameters.length === 0 && (
-            <p className="text-sm text-zinc-500">
+            <p className="text-sm text-neutral-500">
               This paper defines no adjustable parameters, so the simulation
               runs with the default settings.
             </p>
@@ -347,12 +347,12 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
             return (
               <div key={p.name}>
                 <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                  <label htmlFor={id} className="text-sm text-zinc-300">
+                  <label htmlFor={id} className="text-sm text-neutral-700">
                     {p.label}
                   </label>
                   <output
                     htmlFor={id}
-                    className="font-mono text-sm tabular-nums text-cyan-300"
+                    className="font-mono text-sm tabular-nums text-neutral-900"
                   >
                     {formatParam(p, v)}
                   </output>
@@ -365,9 +365,9 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
                   step={p.step}
                   value={v}
                   onChange={(e) => setValue(p.name, Number(e.target.value))}
-                  className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-800 accent-cyan-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  className="h-2 w-full cursor-pointer appearance-none rounded-full bg-neutral-200 accent-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                 />
-                <div className="mt-1 flex justify-between text-[11px] text-zinc-600">
+                <div className="mt-1 flex justify-between text-[11px] text-neutral-400">
                   <span>{formatParam(p, p.min)}</span>
                   <span
                     className={role === 'unused' ? 'text-amber-500/80' : ''}
@@ -381,7 +381,7 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
           })}
 
           {(!hasLR || !hasIter) && (
-            <p className="rounded-md border border-zinc-800 bg-zinc-900 p-2.5 text-xs leading-relaxed text-zinc-500">
+            <p className="rounded-md border border-neutral-200/80 bg-neutral-50 p-2.5 text-xs leading-relaxed text-neutral-500">
               {[
                 !hasLR && `Learning rate fixed at ${FALLBACK_LR}`,
                 !hasIter && `${FALLBACK_ITERATIONS} iterations`,
@@ -396,7 +396,7 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
             <button
               type="button"
               onClick={() => setSeed((s) => s + 1)}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-zinc-700 px-3 py-2 text-xs text-zinc-300 transition-colors hover:border-cyan-500/50 hover:text-cyan-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-neutral-200 px-3 py-2 text-xs text-neutral-700 transition-colors hover:border-neutral-400 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
               <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
               Draw new noise sample
@@ -410,7 +410,7 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
             <div
               role="tablist"
               aria-label="Plot view"
-              className="inline-flex rounded-md border border-zinc-800 bg-zinc-950 p-0.5"
+              className="inline-flex rounded-md border border-neutral-200/80 bg-neutral-50 p-0.5"
             >
               {(
                 [
@@ -424,10 +424,10 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
                   role="tab"
                   aria-selected={view === key}
                   onClick={() => setView(key)}
-                  className={`rounded px-3 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                  className={`rounded px-3 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                     view === key
-                      ? 'bg-cyan-500/15 text-cyan-200'
-                      : 'text-zinc-400 hover:text-zinc-100'
+                      ? 'bg-neutral-100 text-neutral-900'
+                      : 'text-neutral-600 hover:text-neutral-900'
                   }`}
                 >
                   {label}
@@ -436,19 +436,19 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
             </div>
 
             {view === 'loss' && (
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-400">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-neutral-600">
                 <input
                   type="checkbox"
                   checked={logScale}
                   onChange={(e) => setLogScale(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-cyan-400"
+                  className="h-3.5 w-3.5 accent-neutral-800"
                 />
                 Log scale (y)
               </label>
             )}
           </div>
 
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 sm:p-4">
+          <div className="rounded-lg border border-neutral-200/80 bg-white p-3 sm:p-4">
             <div
               className="h-80 w-full"
               role="img"
@@ -463,25 +463,25 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
                   data={chartData}
                   margin={{ top: 8, right: 16, bottom: 24, left: 8 }}
                 >
-                  <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
+                  <CartesianGrid stroke="#e5e5e5" strokeDasharray="3 3" />
                   <XAxis
                     dataKey="iter"
                     type="number"
                     domain={[0, iterations]}
-                    stroke="#71717a"
-                    tick={{ fill: '#a1a1aa', fontSize: 12 }}
+                    stroke="#a3a3a3"
+                    tick={{ fill: '#737373', fontSize: 12 }}
                     label={{
                       value: 'Iteration t',
                       position: 'insideBottom',
                       offset: -12,
-                      fill: '#a1a1aa',
+                      fill: '#737373',
                       fontSize: 12,
                     }}
                   />
                   <YAxis
-                    stroke="#71717a"
+                    stroke="#a3a3a3"
                     width={64}
-                    tick={{ fill: '#a1a1aa', fontSize: 12 }}
+                    tick={{ fill: '#737373', fontSize: 12 }}
                     tickFormatter={formatTick}
                     scale={useLog ? 'log' : 'linear'}
                     domain={
@@ -496,20 +496,20 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
                       value: view === 'loss' ? 'Loss J(θ)' : 'θ',
                       angle: -90,
                       position: 'insideLeft',
-                      fill: '#a1a1aa',
+                      fill: '#737373',
                       fontSize: 12,
                       style: { textAnchor: 'middle' },
                     }}
                   />
                   <Tooltip
                     contentStyle={{
-                      background: '#18181b',
-                      border: '1px solid #3f3f46',
+                      background: '#ffffff',
+                      border: '1px solid #e5e5e5',
                       borderRadius: 8,
-                      color: '#e4e4e7',
+                      color: '#262626',
                       fontSize: 12,
                     }}
-                    labelStyle={{ color: '#67e8f9' }}
+                    labelStyle={{ color: '#525252' }}
                     labelFormatter={(l) => `Iteration ${l}`}
                     formatter={(v: any) => [
                       formatNum(typeof v === 'number' ? v : Number(v) || 0),
@@ -519,12 +519,12 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
                   {view === 'theta' && (
                     <ReferenceLine
                       y={THETA_STAR}
-                      stroke="#34d399"
+                      stroke="#059669"
                       strokeDasharray="5 4"
                       label={{
                         value: `θ* = ${THETA_STAR}`,
                         position: 'insideTopRight',
-                        fill: '#34d399',
+                        fill: '#047857',
                         fontSize: 11,
                       }}
                     />
@@ -532,7 +532,7 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
                   <Line
                     type="monotone"
                     dataKey={view}
-                    stroke={view === 'loss' ? '#22d3ee' : '#818cf8'}
+                    stroke={view === 'loss' ? '#262626' : '#737373'}
                     strokeWidth={2}
                     dot={iterations <= 60 ? { r: 2.5 } : false}
                     isAnimationActive={false}
@@ -543,7 +543,7 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
           </div>
 
           {diverged && (
-            <p className="flex items-start gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-xs leading-relaxed text-rose-200">
+            <p className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800">
               <AlertTriangle
                 className="mt-0.5 h-4 w-4 shrink-0"
                 aria-hidden="true"
@@ -567,10 +567,10 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
             ].map(([k, v]) => (
               <div
                 key={k}
-                className="rounded-md border border-zinc-800 bg-zinc-950/60 px-3 py-2.5"
+                className="rounded-md border border-neutral-200/80 bg-white px-3 py-2.5"
               >
-                <dt className="text-[11px] leading-tight text-zinc-500">{k}</dt>
-                <dd className="mt-1 font-mono text-sm tabular-nums text-zinc-100">
+                <dt className="text-[11px] leading-tight text-neutral-500">{k}</dt>
+                <dd className="mt-1 font-mono text-sm tabular-nums text-neutral-900">
                   {v}
                 </dd>
               </div>
@@ -582,35 +582,35 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
       {/* Assumptions & limitations ------------------------------------------ */}
       <section
         aria-labelledby="assumptions-limitations"
-        className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-5"
+        className="rounded-2xl border border-neutral-200/80 bg-white p-5"
       >
         <h3
           id="assumptions-limitations"
-          className="mb-3 flex items-center gap-2 text-base font-semibold text-zinc-100"
+          className="mb-3 flex items-center gap-2 text-base font-semibold text-neutral-900"
         >
-          <Info className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+          <Info className="h-4 w-4 text-neutral-600" aria-hidden="true" />
           Assumptions &amp; Limitations
         </h3>
-        <p className="mb-3 max-w-3xl text-sm leading-relaxed text-zinc-400">
+        <p className="mb-3 max-w-3xl text-sm leading-relaxed text-neutral-600">
           This widget does not re-run the paper&apos;s experiments. It
           simulates a deliberately simple stand-in model so you can build
           intuition for how the paper&apos;s parameters interact.
         </p>
-        <ul className="max-w-3xl list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-300 marker:text-indigo-400">
+        <ul className="max-w-3xl list-disc space-y-2 pl-5 text-sm leading-relaxed text-neutral-700 marker:text-neutral-600">
           <li>
-            <span className="text-zinc-100">Quadratic objective.</span> The
+            <span className="text-neutral-900">Quadratic objective.</span> The
             loss is J(θ) = ½·L·(θ − θ*)² with L = {CURVATURE} and θ* ={' '}
             {THETA_STAR}: one parameter, convex, a single global minimum.
           </li>
           <li>
-            <span className="text-zinc-100">Plain gradient descent.</span> Each
+            <span className="text-neutral-900">Plain gradient descent.</span> Each
             step applies θ ← θ − α·∇J(θ). For this objective the error shrinks
             by a factor (1 − αL) per step, so it converges only when 0 &lt; α
             &lt; 2/L = {formatNum(criticalAlpha)}; above 1/L = {formatNum(1 / CURVATURE)}{' '}
             it overshoots and oscillates.
           </li>
           <li>
-            <span className="text-zinc-100">Gaussian gradient noise.</span>{' '}
+            <span className="text-neutral-900">Gaussian gradient noise.</span>{' '}
             {hasNoise
               ? 'The noise parameter adds zero-mean Gaussian noise of standard deviation σ to every gradient, a rough proxy for minibatch sampling. Loss then plateaus at a noise floor that grows with α and σ instead of reaching zero.'
               : 'This paper exposes no noise parameter, so gradients are exact.'}{' '}
@@ -618,14 +618,14 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
             sliders.
           </li>
           <li>
-            <span className="text-zinc-100">Not captured.</span> Real models
+            <span className="text-neutral-900">Not captured.</span> Real models
             have many parameters, non-constant curvature, non-convex landscapes,
             momentum or adaptive optimizers, and learning-rate schedules. The
             critical α here is specific to L = {CURVATURE} and will differ in
             the paper&apos;s actual setting.
           </li>
           <li>
-            <span className="text-zinc-100">Parameter mapping.</span> Sliders
+            <span className="text-neutral-900">Parameter mapping.</span> Sliders
             are matched to model inputs by name (learning rate, iterations,
             noise, initial value). Any other parameter from the paper is shown
             but does not affect this model.

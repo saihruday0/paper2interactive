@@ -93,10 +93,10 @@ function CitationBadge({
         aria-expanded={open}
         aria-controls={popoverId}
         aria-haspopup="dialog"
-        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white ${
           open
-            ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
-            : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-cyan-500/50 hover:text-cyan-200'
+            ? 'border-neutral-300 bg-neutral-100 text-neutral-900'
+            : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400 hover:text-neutral-950'
         }`}
       >
         <Quote className="h-3.5 w-3.5" aria-hidden="true" />
@@ -110,10 +110,10 @@ function CitationBadge({
             id={popoverId}
             role="dialog"
             aria-label={`Evidence from page ${section.page_number}`}
-            className="w-[min(34rem,calc(100vw-3rem))] rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl shadow-black/60"
+            className="w-[min(34rem,calc(100vw-3rem))] rounded-lg border border-neutral-200 bg-white shadow-[0_12px_36px_rgba(0,0,0,0.08)]"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-2.5">
-              <span className="flex items-center gap-2 text-xs font-medium text-cyan-300">
+            <div className="flex items-center justify-between gap-3 border-b border-neutral-200/80 px-4 py-2.5">
+              <span className="flex items-center gap-2 text-xs font-medium text-neutral-700">
                 <Quote className="h-3.5 w-3.5" aria-hidden="true" />
                 Verbatim text from page {section.page_number}
               </span>
@@ -122,7 +122,7 @@ function CitationBadge({
                   href={`${sourceUrl}#page=${section.page_number}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded text-xs text-indigo-300 hover:text-indigo-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="inline-flex items-center gap-1 rounded text-xs text-neutral-700 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                 >
                   Open in PDF
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -131,11 +131,11 @@ function CitationBadge({
             </div>
             <div className="max-h-64 overflow-y-auto px-4 py-3">
               {evidence ? (
-                <blockquote className="whitespace-pre-wrap border-l-2 border-cyan-500/60 pl-3 font-serif text-sm leading-relaxed text-zinc-200">
+                <blockquote className="whitespace-pre-wrap border-l-2 border-neutral-300 pl-3 font-serif text-sm leading-relaxed text-neutral-800">
                   {evidence}
                 </blockquote>
               ) : (
-                <p className="text-sm text-zinc-500">
+                <p className="text-sm text-neutral-400">
                   No verbatim text was extracted for this page.
                 </p>
               )}
@@ -176,12 +176,12 @@ function TocLink({
         onNavigate(item.id);
       }}
       aria-current={active ? 'location' : undefined}
-      className={`group flex items-center gap-1.5 rounded-md py-1.5 pr-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+      className={`group flex items-center gap-1.5 rounded-md py-1.5 pr-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
         nested ? 'pl-6 text-[13px]' : 'pl-2'
       } ${
         active
-          ? 'text-cyan-300'
-          : 'text-zinc-400 hover:text-zinc-100'
+          ? 'text-neutral-700'
+          : 'text-neutral-600 hover:text-neutral-900'
       }`}
     >
       <ChevronRight
@@ -197,11 +197,11 @@ function TocLink({
 
 function TableOfContents({ items, activeId, onNavigate }: TocProps) {
   return (
-    <nav aria-label="Table of contents" className="text-zinc-100">
-      <p className="mb-3 pl-2 text-sm font-semibold text-zinc-200">
+    <nav aria-label="Table of contents" className="text-neutral-900">
+      <p className="mb-3 pl-2 text-sm font-semibold text-neutral-800">
         On this page
       </p>
-      <ul className="space-y-0.5 border-l border-zinc-800">
+      <ul className="space-y-0.5 border-l border-neutral-200/80">
         {items.map((item) => {
           const childActive = item.children?.some((c) => c.id === activeId);
           return (
@@ -336,12 +336,12 @@ export default function PaperViewer({
   /* ---- Render ------------------------------------------------------------ */
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      {/* Compact navigation for screens below the desktop breakpoint */}
-      <div className="sticky top-0 z-40 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur lg:hidden">
+    <div className="min-h-screen bg-[#fafafc] text-neutral-900">
+      {/* Persistent section navigation sits directly below the reader's 56px top bar. */}
+      <div className="sticky top-[57px] z-40 border-b border-neutral-200/60 bg-white/80 py-3 backdrop-blur-md">
         <nav
           aria-label="Table of contents"
-          className="flex gap-1 overflow-x-auto px-4 py-2"
+          className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6"
         >
           {tocItems.map((item) => {
             const active =
@@ -356,10 +356,10 @@ export default function PaperViewer({
                   handleNavigate(item.id);
                 }}
                 aria-current={active ? 'location' : undefined}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                className={`shrink-0 rounded-full px-3 py-1 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                   active
-                    ? 'bg-cyan-500/15 text-cyan-300'
-                    : 'text-zinc-400 hover:text-zinc-100'
+                    ? 'bg-neutral-100 text-neutral-700'
+                    : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
                 {item.label}
@@ -371,23 +371,23 @@ export default function PaperViewer({
 
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
         {/* Header ---------------------------------------------------------- */}
-        <header className="mb-10 border-b border-zinc-800 pb-8 lg:ml-[17rem]">
-          <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300">
+        <header className="mb-10 border-b border-neutral-200/80 pb-8 lg:ml-[17rem]">
+          <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
             <span
-              className="h-1.5 w-1.5 rounded-full bg-cyan-400"
+              className="h-1.5 w-1.5 rounded-full bg-emerald-500"
               aria-hidden="true"
             />
             Evidence-Grounded
           </span>
-          <h1 className="max-w-3xl font-serif text-3xl font-semibold leading-tight tracking-tight text-zinc-50 sm:text-4xl">
+          <h1 className="max-w-3xl font-serif text-3xl font-semibold leading-tight tracking-tight text-neutral-950 sm:text-4xl">
             {paper.title}
           </h1>
           {paper.authors.length > 0 && (
-            <p className="mt-4 max-w-3xl text-base leading-relaxed text-zinc-400">
+            <p className="mt-4 max-w-3xl text-base leading-relaxed text-neutral-600">
               {paper.authors.join(', ')}
             </p>
           )}
-          <p className="mt-3 text-sm text-zinc-500">
+          <p className="mt-3 text-sm text-neutral-400">
             {paper.sections.length}{' '}
             {paper.sections.length === 1 ? 'section' : 'sections'} linked to
             source pages
@@ -409,61 +409,61 @@ export default function PaperViewer({
           {/* Right: reading area ------------------------------------------- */}
           <main className="min-w-0 space-y-14">
             {/* Abstract */}
-            <section id="abstract" className="scroll-mt-24">
-              <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-zinc-100">
+            <section id="abstract" className="scroll-mt-32">
+              <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-neutral-900">
                 <BookOpen
-                  className="h-5 w-5 text-cyan-400"
+                  className="h-5 w-5 text-neutral-700"
                   aria-hidden="true"
                 />
                 Abstract
               </h2>
-              <p className="max-w-3xl font-serif text-lg leading-8 text-zinc-300">
+              <p className="max-w-3xl font-serif text-lg leading-8 text-neutral-700">
                 {paper.abstract}
               </p>
             </section>
 
             {/* Methodology */}
             <section className="space-y-6">
-              <div id="problem-formulation" className="scroll-mt-24">
-                <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-zinc-100">
+              <div id="problem-formulation" className="scroll-mt-32">
+                <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-neutral-900">
                   <FileText
-                    className="h-5 w-5 text-indigo-400"
+                    className="h-5 w-5 text-neutral-600"
                     aria-hidden="true"
                   />
                   Problem formulation
                 </h2>
-                <div className="rounded-r-lg border-l-4 border-indigo-400 bg-indigo-500/10 p-5">
-                  <p className="max-w-3xl leading-relaxed text-zinc-200">
+                <div className="rounded-r-lg border-l-2 border-neutral-300 bg-neutral-50 p-5">
+                  <p className="max-w-3xl leading-relaxed text-neutral-800">
                     {methodology.problem_formulation}
                   </p>
                 </div>
               </div>
 
               <div>
-                <h3 className="mb-2 text-sm font-medium text-zinc-400">
+                <h3 className="mb-2 text-sm font-medium text-neutral-600">
                   Core equation or rule
                 </h3>
-                <pre className="overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-900 p-4 font-mono text-sm leading-relaxed text-cyan-200">
+                <pre className="overflow-x-auto rounded-lg border border-neutral-200/80 bg-white p-4 font-mono text-sm leading-relaxed text-neutral-900">
                   <code>{methodology.core_equation_or_rule}</code>
                 </pre>
               </div>
 
-              <div id="assumptions" className="scroll-mt-24">
-                <h3 className="mb-3 flex items-center gap-2 text-base font-semibold text-zinc-100">
+              <div id="assumptions" className="scroll-mt-32">
+                <h3 className="mb-3 flex items-center gap-2 text-base font-semibold text-neutral-900">
                   <Bookmark
-                    className="h-4 w-4 text-cyan-400"
+                    className="h-4 w-4 text-neutral-700"
                     aria-hidden="true"
                   />
                   Assumptions
                 </h3>
                 {methodology.assumptions.length > 0 ? (
-                  <ul className="max-w-3xl list-disc space-y-2 pl-5 leading-relaxed text-zinc-300 marker:text-cyan-500">
+                  <ul className="max-w-3xl list-disc space-y-2 pl-5 leading-relaxed text-neutral-700 marker:text-neutral-500">
                     {methodology.assumptions.map((assumption, i) => (
                       <li key={i}>{assumption}</li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm text-zinc-500">
+                  <p className="text-sm text-neutral-400">
                     The paper states no explicit assumptions.
                   </p>
                 )}
@@ -471,17 +471,17 @@ export default function PaperViewer({
             </section>
 
             {/* Sections with citations */}
-            <section id="sections" className="scroll-mt-24">
-              <h2 className="mb-6 flex items-center gap-2 text-xl font-semibold text-zinc-100">
+            <section id="sections" className="scroll-mt-32">
+              <h2 className="mb-6 flex items-center gap-2 text-xl font-semibold text-neutral-900">
                 <FileText
-                  className="h-5 w-5 text-cyan-400"
+                  className="h-5 w-5 text-neutral-700"
                   aria-hidden="true"
                 />
                 Sections
               </h2>
 
               {paper.sections.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-zinc-800 p-6 text-sm text-zinc-500">
+                <p className="rounded-lg border border-dashed border-neutral-200/80 p-6 text-sm text-neutral-400">
                   No sections were extracted from this paper.
                 </p>
               ) : (
@@ -490,12 +490,12 @@ export default function PaperViewer({
                     <article
                       key={`${section.section_name}-${i}`}
                       id={sectionAnchor(i)}
-                      className="scroll-mt-24 rounded-lg border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6"
+                      className="scroll-mt-32 rounded-lg border border-neutral-200/80 bg-white/40 p-5 sm:p-6"
                     >
-                      <h3 className="text-lg font-semibold text-zinc-100">
+                      <h3 className="text-lg font-semibold text-neutral-900">
                         {section.section_name}
                       </h3>
-                      <p className="mt-2 max-w-3xl leading-relaxed text-zinc-300">
+                      <p className="mt-2 max-w-3xl leading-relaxed text-neutral-700">
                         {section.summary}
                       </p>
                       <div className="mt-4">
@@ -514,21 +514,21 @@ export default function PaperViewer({
             </section>
 
             {/* Interactive simulation slot */}
-            <section id="simulation-section" className="scroll-mt-24 pb-16">
-              <h2 className="mb-2 text-xl font-semibold text-zinc-100">
+            <section id="simulation-section" className="scroll-mt-32 pb-16">
+              <h2 className="mb-2 text-xl font-semibold text-neutral-900">
                 Interactive simulation
               </h2>
-              <p className="mb-5 max-w-3xl text-sm leading-relaxed text-zinc-400">
-                <span className="text-zinc-200">{simulation.title}.</span>{' '}
+              <p className="mb-5 max-w-3xl text-sm leading-relaxed text-neutral-600">
+                <span className="text-neutral-800">{simulation.title}.</span>{' '}
                 {simulation.description}
               </p>
 
               <div
                 id="interactive-simulation"
-                className="min-h-[16rem] rounded-lg border border-zinc-800 bg-zinc-900/40 p-4 sm:p-6"
+                className="min-h-[16rem] rounded-lg border border-neutral-200/80 bg-white/40 p-4 sm:p-6"
               >
                 {children ?? (
-                  <div className="flex h-full min-h-[14rem] items-center justify-center rounded-md border border-dashed border-zinc-800 text-sm text-zinc-500">
+                  <div className="flex h-full min-h-[14rem] items-center justify-center rounded-md border border-dashed border-neutral-200/80 text-sm text-neutral-400">
                     The interactive simulation will appear here.
                   </div>
                 )}

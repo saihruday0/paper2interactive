@@ -10,50 +10,32 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Surfaces
-        background: "#09090b",
+        background: "#0c0c0c",
         surface: {
-          DEFAULT: "#18181b",
-          raised: "#1f1f23",
-          hover: "#232328",
+          DEFAULT: "#141414",
+          raised: "#1b1b1b",
+          hover: "#222222",
         },
-        // Borders
         border: {
-          DEFAULT: "#27272a",
-          strong: "#3f3f46",
+          DEFAULT: "#292929",
+          strong: "#404040",
         },
-        // Text
         foreground: {
-          DEFAULT: "#fafafa",
+          DEFAULT: "#ededed",
           muted: "#a1a1aa",
           subtle: "#71717a",
         },
-        // Accents
         accent: {
-          cyan: {
-            DEFAULT: "#06b6d4",
-            light: "#22d3ee",
-            dark: "#0891b2",
-            muted: "rgba(6, 182, 212, 0.12)",
-          },
-          indigo: {
-            DEFAULT: "#6366f1",
-            light: "#818cf8",
-            dark: "#4f46e5",
-            muted: "rgba(99, 102, 241, 0.12)",
-          },
+          DEFAULT: "#d4d4d4",
+          muted: "rgba(255,255,255,0.06)",
         },
       },
       fontFamily: {
         sans: [
           "var(--font-inter)",
+          "Inter",
           "ui-sans-serif",
           "system-ui",
-          "-apple-system",
-          "Segoe UI",
-          "Roboto",
-          "Helvetica Neue",
-          "Arial",
           "sans-serif",
         ],
         mono: [
@@ -61,25 +43,23 @@ const config: Config = {
           "ui-monospace",
           "SFMono-Regular",
           "Menlo",
-          "Consolas",
           "monospace",
         ],
       },
-      boxShadow: {
-        "glow-cyan": "0 0 0 1px rgba(6, 182, 212, 0.35), 0 0 24px rgba(6, 182, 212, 0.12)",
-        "glow-indigo": "0 0 0 1px rgba(99, 102, 241, 0.35), 0 0 24px rgba(99, 102, 241, 0.12)",
+      letterSpacing: {
+        editorial: "-0.045em",
       },
-      backgroundImage: {
-        "accent-gradient": "linear-gradient(135deg, #06b6d4 0%, #6366f1 100%)",
+      boxShadow: {
+        panel: "0 1px 2px rgba(0,0,0,0.18)",
       },
       keyframes: {
         "fade-in": {
-          "0%": { opacity: "0", transform: "translateY(4px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
+          from: { opacity: "0", transform: "translateY(5px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
         },
       },
       animation: {
-        "fade-in": "fade-in 0.25s ease-out both",
+        "fade-in": "fade-in 240ms ease-out both",
       },
     },
   },
