@@ -27,3 +27,6 @@ env/
 .DS_Store
 Thumbs.db
 .pytest_cache/
+
+# Local SQLite database
+backend/data/

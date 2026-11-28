@@ -19,7 +19,7 @@ Reject PDFs shorter than 5 pages at upload, with a clear message, before any LLM
 - A 5-page boundary fixture is added to `tests/fixtures/`.
 
 ## 2. Chunked processing + checkpoints (SQLite)
-**Status:** todo
+**Status:** done
 
 Process a paper one section at a time and persist each result, so a failure resumes instead of restarting. This replaces the in-memory `PAPERS_DB`.
 

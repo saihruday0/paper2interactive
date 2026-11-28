@@ -17,7 +17,7 @@ test("upload a paper -> reader page loads with sections and simulation", async (
   await expect(page.getByRole("button", { name: "Page 3" }).first()).toBeVisible();
   await expect(page.getByLabel("Learning Rate (α)")).toBeVisible();
 
-  // Reload: the paper is fetched from the backend cache, not client state.
+  // Reload: the paper is loaded from the backend database, not client state.
   await page.reload();
   await expect(
     page.getByRole("heading", { level: 1, name: "Learning Rate Dynamics in Gradient Descent" }),

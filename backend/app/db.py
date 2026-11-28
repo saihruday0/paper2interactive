@@ -1,0 +1,183 @@
+"""
+db.py: SQLite storage for papers and per-section checkpoints.
+
+The path comes from DATABASE_PATH (default backend/data/paper2interactive.db)
+and is read on every call, so tests can point it at a temp file.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Dict, Iterator, List, Optional
+
+from app.schemas import PaperData, PaperProgress, SectionProgress
+
+_DEFAULT_PATH = Path(__file__).resolve().parents[1] / "data" / "paper2interactive.db"
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS papers (
+    id          TEXT PRIMARY KEY,
+    status      TEXT NOT NULL,
+    parsed_json TEXT NOT NULL,
+    result_json TEXT,
+    source      TEXT NOT NULL DEFAULT 'mock',
+    error       TEXT,
+    created_at  REAL NOT NULL,
+    updated_at  REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sections (
+    paper_id TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+    idx      INTEGER NOT NULL,
+    status   TEXT NOT NULL,
+    summary  TEXT,
+    source   TEXT,
+    error    TEXT,
+    PRIMARY KEY (paper_id, idx)
+);
+"""
+
+
+def db_path() -> Path:
+    raw = os.getenv("DATABASE_PATH", "").strip()
+    return Path(raw) if raw else _DEFAULT_PATH
+
+
+@contextmanager
+def connect() -> Iterator[sqlite3.Connection]:
+    path = db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    try:
+        conn.executescript(_SCHEMA)
+        with conn:  # commit on success, roll back on error
+            yield conn
+    finally:
+        conn.close()
+
+
+# --- papers ---------------------------------------------------------------- #
+
+def create_paper(paper_id: str, parsed: Dict[str, Any]) -> None:
+    now = time.time()
+    with connect() as c:
+        c.execute(
+            "INSERT INTO papers (id, status, parsed_json, created_at, updated_at) "
+            "VALUES (?, 'processing', ?, ?, ?)",
+            (paper_id, json.dumps(parsed), now, now),
+        )
+        c.executemany(
+            "INSERT INTO sections (paper_id, idx, status) VALUES (?, ?, 'pending')",
+            [(paper_id, i) for i in range(len(parsed.get("sections") or []))],
+        )
+
+
+def get_parsed(paper_id: str) -> Optional[Dict[str, Any]]:
+    with connect() as c:
+        row = c.execute("SELECT parsed_json FROM papers WHERE id = ?", (paper_id,)).fetchone()
+    return json.loads(row["parsed_json"]) if row else None
+
+
+def set_paper_status(paper_id: str, status: str, error: Optional[str] = None) -> None:
+    with connect() as c:
+        c.execute(
+            "UPDATE papers SET status = ?, error = ?, updated_at = ? WHERE id = ?",
+            (status, error, time.time(), paper_id),
+        )
+
+
+def save_result(paper_id: str, paper: PaperData, source: str) -> None:
+    with connect() as c:
+        c.execute(
+            "UPDATE papers SET status = 'complete', result_json = ?, source = ?, "
+            "error = NULL, updated_at = ? WHERE id = ?",
+            (paper.model_dump_json(), source, time.time(), paper_id),
+        )
+
+
+def get_result(paper_id: str) -> Optional[tuple[PaperData, str]]:
+    """The finished paper and its source ("llm" | "mock"), or None if not complete."""
+    with connect() as c:
+        row = c.execute(
+            "SELECT result_json, source FROM papers WHERE id = ? AND status = 'complete'",
+            (paper_id,),
+        ).fetchone()
+    if row is None or not row["result_json"]:
+        return None
+    return PaperData.model_validate_json(row["result_json"]), row["source"]
+
+
+def paper_ids_with_status(status: str) -> List[str]:
+    with connect() as c:
+        rows = c.execute(
+            "SELECT id FROM papers WHERE status = ? ORDER BY created_at", (status,)
+        ).fetchall()
+    return [r["id"] for r in rows]
+
+
+# --- sections (checkpoints) ------------------------------------------------ #
+
+def set_section(
+    paper_id: str,
+    idx: int,
+    status: str,
+    summary: Optional[str] = None,
+    source: Optional[str] = None,
+    error: Optional[str] = None,
+) -> None:
+    """Write one section's state. A 'done' write is the checkpoint."""
+    with connect() as c:
+        c.execute(
+            "UPDATE sections SET status = ?, summary = COALESCE(?, summary), "
+            "source = COALESCE(?, source), error = ? WHERE paper_id = ? AND idx = ?",
+            (status, summary, source, error, paper_id, idx),
+        )
+
+
+def get_section_states(paper_id: str) -> List[Dict[str, Any]]:
+    with connect() as c:
+        rows = c.execute(
+            "SELECT idx, status, summary, source, error FROM sections "
+            "WHERE paper_id = ? ORDER BY idx",
+            (paper_id,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def reset_interrupted() -> None:
+    """After a crash/restart, sections left 'running' go back to 'pending'."""
+    with connect() as c:
+        c.execute("UPDATE sections SET status = 'pending' WHERE status = 'running'")
+
+
+def get_progress(paper_id: str) -> Optional[PaperProgress]:
+    parsed = get_parsed(paper_id)
+    if parsed is None:
+        return None
+    with connect() as c:
+        paper = c.execute(
+            "SELECT status, error FROM papers WHERE id = ?", (paper_id,)
+        ).fetchone()
+    states = get_section_states(paper_id)
+    sections = parsed.get("sections") or []
+    return PaperProgress(
+        paper_id=paper_id,
+        status=paper["status"],
+        error=paper["error"],
+        sections=[
+            SectionProgress(
+                index=s["idx"],
+                section_name=sections[s["idx"]]["section_name"],
+                page_number=max(1, int(sections[s["idx"]]["page_number"])),
+                status=s["status"],
+                error=s["error"],
+            )
+            for s in states
+        ],
+    )

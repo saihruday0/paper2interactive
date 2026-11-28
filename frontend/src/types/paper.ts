@@ -43,3 +43,21 @@ export interface PaperResponse {
   methodology: Methodology;
   interactive_config: InteractiveConfig;
 }
+export type SectionStatus = "pending" | "running" | "done" | "failed";
+export type PaperStatus = "processing" | "complete" | "failed";
+
+export interface SectionProgress {
+  index: number;
+  section_name: string;
+  page_number: number;
+  status: SectionStatus;
+  error: string | null;
+}
+
+/** Mirrors schemas.PaperProgress: returned by upload and the status endpoint. */
+export interface PaperProgress {
+  paper_id: string;
+  status: PaperStatus;
+  error: string | null;
+  sections: SectionProgress[];
+}

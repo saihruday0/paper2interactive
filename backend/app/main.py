@@ -1,6 +1,8 @@
+import asyncio
 import importlib
 import importlib.util
 import os
+from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -10,10 +12,23 @@ load_dotenv()
 
 ALLOWED_ORIGINS = ["http://localhost:3000"]
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Resume papers a restart left half-processed, without blocking startup.
+    from app.services.processor import resume_incomplete
+
+    task = asyncio.create_task(asyncio.to_thread(resume_incomplete))
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
 app = FastAPI(
     title="Paper2Interactive API",
     description="Transforms research PDFs into interactive, evidence-grounded reading experiences.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

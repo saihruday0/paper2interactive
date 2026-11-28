@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, getPaper, uploadPaper } from "./api";
+import { ApiError, getPaper, getPaperStatus, retrySection, uploadPaper } from "./api";
 import { DEMO_PAPER, DEMO_PAPER_ID } from "./demoPaper";
 
 function mockFetch(impl: (url: string, init?: RequestInit) => Promise<Response>) {
@@ -80,6 +80,28 @@ describe("uploadPaper", () => {
     expect((body.get("file") as File).name).toBe("p.pdf");
     // Content-Type must be left to the browser so the boundary is set.
     expect(init?.headers).toBeUndefined();
+  });
+});
+
+describe("status and retry", () => {
+  it("GETs /paper/{id}/status", async () => {
+    const fetchMock = mockFetch(async () => json({ paper_id: "abc", status: "processing" }));
+    const p = await getPaperStatus("abc");
+    expect(p.status).toBe("processing");
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/paper\/abc\/status$/);
+  });
+
+  it("POSTs /paper/{id}/sections/{n}/retry", async () => {
+    const fetchMock = mockFetch(async () => json({ paper_id: "abc" }, 202));
+    await retrySection("abc", 3);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/api\/paper\/abc\/sections\/3\/retry$/);
+    expect(init?.method).toBe("POST");
+  });
+
+  it("surfaces the 409 while a paper is still processing", async () => {
+    mockFetch(async () => json({ detail: "Paper is processing; poll /status." }, 409));
+    await expect(getPaper("abc")).rejects.toMatchObject({ status: 409 });
   });
 });
 

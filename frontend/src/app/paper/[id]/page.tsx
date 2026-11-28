@@ -4,13 +4,16 @@ import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle, ArrowLeft, Loader2, RefreshCw } from 'lucide-react';
-import { getPaper } from '@/lib/api';
-import type { PaperResponse } from '@/types/paper';
+import { getPaper, getPaperStatus, retrySection } from '@/lib/api';
+import { DEMO_PAPER_ID } from '@/lib/demoPaper';
+import type { PaperProgress, PaperResponse } from '@/types/paper';
+import ProcessingProgress from '@/components/ProcessingProgress';
 import PaperViewer from '@/components/PaperViewer';
 import InteractiveDemo from '@/components/InteractiveDemo';
 
 type LoadState =
   | { status: 'loading' }
+  | { status: 'processing'; progress: PaperProgress }
   | { status: 'error'; message: string }
   | { status: 'ready'; paper: PaperResponse };
 
@@ -70,18 +73,32 @@ function PaperContent() {
 
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     if (!id) return;
 
     let cancelled = false;
-    setState({ status: 'loading' });
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-    getPaper(id)
-      .then((paper) => {
-        if (!cancelled) setState({ status: 'ready', paper });
-      })
-      .catch((err: unknown) => {
+    // Poll the per-section status until the paper is complete (or stops failed).
+    const poll = async () => {
+      try {
+        if (id === DEMO_PAPER_ID) {
+          const paper = await getPaper(id);
+          if (!cancelled) setState({ status: 'ready', paper });
+          return;
+        }
+        const progress = await getPaperStatus(id);
+        if (cancelled) return;
+        if (progress.status === 'complete') {
+          const paper = await getPaper(id);
+          if (!cancelled) setState({ status: 'ready', paper });
+          return;
+        }
+        setState({ status: 'processing', progress });
+        if (progress.status === 'processing') timer = setTimeout(poll, 1000);
+      } catch (err: unknown) {
         if (cancelled) return;
         setState({
           status: 'error',
@@ -90,16 +107,43 @@ function PaperContent() {
               ? err.message
               : 'The paper could not be loaded.',
         });
-      });
+      }
+    };
+    void poll();
 
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [id, attempt]);
+
+  const handleRetry = async (index: number) => {
+    if (!id) return;
+    setRetrying(true);
+    try {
+      await retrySection(id, index);
+      setAttempt((a) => a + 1); // restart polling
+    } catch (err: unknown) {
+      setState({
+        status: 'error',
+        message: err instanceof Error ? err.message : 'Retry failed.',
+      });
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   return (
     <>
       {state.status === 'loading' && <LoadingSkeleton />}
+
+      {state.status === 'processing' && (
+        <ProcessingProgress
+          progress={state.progress}
+          onRetry={handleRetry}
+          retrying={retrying}
+        />
+      )}
 
       {state.status === 'error' && (
         <div className="mx-auto max-w-xl px-4 py-20 text-center sm:px-6">
@@ -120,7 +164,10 @@ function PaperContent() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => setAttempt((a) => a + 1)}
+                onClick={() => {
+                  setState({ status: 'loading' });
+                  setAttempt((a) => a + 1);
+                }}
                 className="inline-flex items-center gap-2 rounded-md border border-neutral-200 bg-white px-4 py-2 text-sm text-neutral-800 transition-colors hover:border-neutral-400 hover:text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />

@@ -22,22 +22,9 @@ import {
 } from "lucide-react";
 
 import { ApiError, uploadPaper } from "@/lib/api";
-import type { PaperResponse } from "@/types/paper";
+import type { PaperProgress } from "@/types/paper";
 
 export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
-export const PAPER_CACHE_PREFIX = "paper2interactive:paper:";
-
-export function cachePaper(paper: PaperResponse): void {
-  try {
-    sessionStorage.setItem(
-      `${PAPER_CACHE_PREFIX}${paper.paper_id}`,
-      JSON.stringify(paper)
-    );
-  } catch {
-    // The reader can fall back to the API if session storage is unavailable.
-  }
-}
-
 const PROCESSING_STEPS = [
   "Uploading PDF to parser...",
   "Extracting text...",
@@ -52,9 +39,9 @@ type UploadState =
   | { status: "success"; file: File };
 
 export interface FileUploadProps {
-  onUploadSuccess?: (paper: PaperResponse) => void;
+  onUploadSuccess?: (paper: PaperProgress) => void;
   /** Backward-compatible callback name. */
-  onSuccess?: (paper: PaperResponse) => void;
+  onSuccess?: (paper: PaperProgress) => void;
   className?: string;
 }
 
@@ -142,7 +129,6 @@ export default function FileUpload({
 
         if (!mounted.current) return;
 
-        cachePaper(paper);
         setState({ status: "success", file });
 
         const callback = onUploadSuccess ?? onSuccess;

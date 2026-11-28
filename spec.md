@@ -46,8 +46,10 @@ paper2interactive/
 
 ## 3a. API Routes
 - `GET  /api/health` — health check.
-- `POST /api/paper/upload` — multipart `file` (PDF); parses, structures and returns `PaperData`. Returns 422 `"This PDF has N page(s); at least 5 are required."` when the PDF has fewer than `MIN_PAGES` (default 5) pages. Response header `X-Paper-Source: llm|mock`.
-- `GET  /api/paper/{paper_id}` — fetch a previously processed paper (in-memory cache, lost on restart).
+- `POST /api/paper/upload` — multipart `file` (PDF); validates, parses, stores the paper in SQLite and answers `202` with `PaperProgress` (`paper_id`, `status: processing|complete|failed`, `sections[{index, section_name, page_number, status: pending|running|done|failed, error}]`). Sections are then processed one at a time in the background; each result is checkpointed. Returns 422 `"This PDF has N page(s); at least 5 are required."` when the PDF has fewer than `MIN_PAGES` (default 5) pages.
+- `GET  /api/paper/{paper_id}/status` — current `PaperProgress`.
+- `POST /api/paper/{paper_id}/sections/{index}/retry` — re-run a failed section and the rest (409 if that section is not failed). Finished sections are not re-sent to the LLM.
+- `GET  /api/paper/{paper_id}` — the finished `PaperData` (409 until `complete`). Header `X-Paper-Source: llm|mock`. Papers persist across restarts; the database path is `DATABASE_PATH` (default `backend/data/paper2interactive.db`).
 - The reader route `/paper/demo-gradient-descent` is served from a bundled sample (`frontend/src/lib/demoPaper.ts`) and needs no backend.
 
 ## 4. Universal Data Contract (Pydantic / TypeScript)

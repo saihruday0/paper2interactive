@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, FlaskConical, Loader2, Microscope, Sparkles } from "lucide-react";
 
-import FileUpload, { cachePaper } from "@/components/FileUpload";
-import { DEMO_PAPER, DEMO_PAPER_ID } from "@/lib/demoPaper";
+import FileUpload from "@/components/FileUpload";
+import { DEMO_PAPER_ID } from "@/lib/demoPaper";
 
 /* -------------------------------------------------------------------------- */
 /*  Page                                                                      */
@@ -18,7 +18,6 @@ export default function HomePage() {
   const loadDemo = () => {
     if (loadingDemo) return;
     setLoadingDemo(true);
-    cachePaper(DEMO_PAPER);
     router.push(`/paper/${DEMO_PAPER_ID}`);
   };
 

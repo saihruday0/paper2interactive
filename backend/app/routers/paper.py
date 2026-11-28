@@ -3,7 +3,9 @@ paper.py: upload + retrieval endpoints for Paper2Interactive.
 
 Mount in main.py, e.g.:
     app.include_router(paper.router, prefix="/api/paper", tags=["paper"])
-which exposes POST /api/paper/upload and GET /api/paper/{paper_id}.
+which exposes POST /api/paper/upload (202, processes in the background),
+GET /api/paper/{paper_id}/status, POST /api/paper/{paper_id}/sections/{index}/retry
+and GET /api/paper/{paper_id} (the finished paper; 409 until complete).
 """
 
 from __future__ import annotations
@@ -12,22 +14,20 @@ import logging
 import os
 import uuid
 
-from fastapi import APIRouter, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from app import db
 from app.schemas import PaperData as PaperResponse
-from app.services.llm_service import build_paper_response_with_source
+from app.schemas import PaperProgress
+from app.services import processor
 from app.services.pdf_parser import PDFParseError, count_pages, extract_paper_structure
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# In-memory cache (process-local; cleared on restart).
-PAPERS_DB: dict[str, PaperResponse] = {}
-
 _MAX_UPLOAD_BYTES = int(float(os.getenv("MAX_UPLOAD_MB", "25")) * 1024 * 1024)
-_MAX_CACHED_PAPERS = int(os.getenv("MAX_CACHED_PAPERS", "200"))
 _READ_CHUNK = 1024 * 1024
 
 
@@ -69,16 +69,11 @@ async def _read_limited(file: UploadFile, limit: int) -> bytes:
     return bytes(buf)
 
 
-def _remember(paper: PaperResponse) -> None:
-    PAPERS_DB[paper.paper_id] = paper
-    while len(PAPERS_DB) > _MAX_CACHED_PAPERS:  # evict oldest (dicts keep insertion order)
-        PAPERS_DB.pop(next(iter(PAPERS_DB)))
-
-
-@router.post("/upload", response_model=PaperResponse)
+@router.post("/upload", response_model=PaperProgress, status_code=202)
 async def upload_paper(
-    response: Response, file: UploadFile = File(...)
-) -> PaperResponse:
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+) -> PaperProgress:
     if not _looks_like_pdf_upload(file):
         raise HTTPException(
             status_code=415, detail="Only PDF uploads are supported (.pdf)."
@@ -124,20 +119,52 @@ async def upload_paper(
 
     paper_id = uuid.uuid4().hex
     try:
-        paper, source = await build_paper_response_with_source(parsed, paper_id)
-    except Exception as exc:  # the service already falls back; this is a last resort
-        logger.exception("Paper assembly failed")
-        raise HTTPException(status_code=500, detail="Failed to build paper.") from exc
+        await run_in_threadpool(db.create_paper, paper_id, parsed)
+    except Exception as exc:
+        logger.exception("Could not store paper")
+        raise HTTPException(status_code=500, detail="Failed to store paper.") from exc
 
-    _remember(paper)
-    # Lets the frontend tell real LLM output from mock demo data.
-    response.headers["X-Paper-Source"] = source
-    return paper
+    # Sections are processed in the background, each checkpointed as it finishes.
+    background_tasks.add_task(processor.process_paper, paper_id)
+    return await _progress_or_404(paper_id)
+
+
+async def _progress_or_404(paper_id: str) -> PaperProgress:
+    progress = await run_in_threadpool(db.get_progress, paper_id)
+    if progress is None:
+        raise HTTPException(status_code=404, detail=f"Paper '{paper_id}' not found.")
+    return progress
+
+
+@router.get("/{paper_id}/status", response_model=PaperProgress)
+async def get_paper_status(paper_id: str) -> PaperProgress:
+    return await _progress_or_404(paper_id)
+
+
+@router.post("/{paper_id}/sections/{index}/retry", response_model=PaperProgress, status_code=202)
+async def retry_section(
+    paper_id: str, index: int, background_tasks: BackgroundTasks
+) -> PaperProgress:
+    await _progress_or_404(paper_id)
+    ok = await run_in_threadpool(processor.retry_section, paper_id, index)
+    if not ok:
+        raise HTTPException(
+            status_code=409, detail=f"Section {index} is not in a failed state."
+        )
+    background_tasks.add_task(processor.process_paper, paper_id)
+    return await _progress_or_404(paper_id)
 
 
 @router.get("/{paper_id}", response_model=PaperResponse)
-async def get_paper(paper_id: str) -> PaperResponse:
-    paper = PAPERS_DB.get(paper_id)
-    if paper is None:
-        raise HTTPException(status_code=404, detail=f"Paper '{paper_id}' not found.")
+async def get_paper(paper_id: str, response: Response) -> PaperResponse:
+    result = await run_in_threadpool(db.get_result, paper_id)
+    if result is None:
+        progress = await _progress_or_404(paper_id)
+        raise HTTPException(
+            status_code=409,
+            detail=f"Paper is {progress.status}; poll /status until it is complete.",
+        )
+    paper, source = result
+    # Lets the frontend tell real LLM output from mock demo data.
+    response.headers["X-Paper-Source"] = source
     return paper

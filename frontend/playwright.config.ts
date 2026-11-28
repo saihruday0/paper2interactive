@@ -1,3 +1,5 @@
+import os from "node:os";
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 // Backend runs with provider keys blanked, so uploads always use the mock LLM.
@@ -22,7 +24,13 @@ export default defineConfig({
       cwd: "../backend",
       url: "http://127.0.0.1:8000/api/health",
       reuseExistingServer: !process.env.CI,
-      env: { GEMINI_API_KEY: "", OPENAI_API_KEY: "", LLM_PROVIDER: "" },
+      env: {
+        GEMINI_API_KEY: "",
+        OPENAI_API_KEY: "",
+        LLM_PROVIDER: "",
+        // Throwaway database so e2e runs never touch real data.
+        DATABASE_PATH: path.join(os.tmpdir(), `p2i-e2e-${process.pid}.db`),
+      },
       timeout: 60_000,
     },
     {

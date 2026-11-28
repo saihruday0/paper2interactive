@@ -10,11 +10,11 @@ FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
 
 
 @pytest.fixture(autouse=True)
-def mock_llm_env(monkeypatch):
-    """No provider keys => llm_service always takes the offline mock path."""
+def mock_llm_env(monkeypatch, tmp_path):
+    """No provider keys => offline mock path. Each test gets its own SQLite file."""
     for var in ("GEMINI_API_KEY", "OPENAI_API_KEY", "LLM_PROVIDER"):
         monkeypatch.delenv(var, raising=False)
-    paper_router.PAPERS_DB.clear()
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))
 
 
 @pytest.fixture

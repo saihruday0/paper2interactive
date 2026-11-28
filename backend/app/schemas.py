@@ -1,4 +1,4 @@
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -48,6 +48,28 @@ class PaperData(BaseModel):
     sections: List[Section] = Field(default_factory=list)
     methodology: Methodology
     interactive_config: InteractiveConfig
+
+
+SectionStatus = Literal["pending", "running", "done", "failed"]
+PaperStatus = Literal["processing", "complete", "failed"]
+
+
+class SectionProgress(BaseModel):
+    index: int
+    section_name: str
+    page_number: int
+    status: SectionStatus
+    error: Optional[str] = None
+
+
+class PaperProgress(BaseModel):
+    """Processing state of a paper; returned by upload and the status endpoint."""
+
+    paper_id: str
+    status: PaperStatus
+    error: Optional[str] = None
+    sections: List[SectionProgress] = Field(default_factory=list)
+
 
 # Alias for backwards and spec compatibility
 PaperResponse = PaperData

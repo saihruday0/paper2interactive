@@ -1,4 +1,4 @@
-import type { PaperResponse } from "@/types/paper";
+import type { PaperProgress, PaperResponse } from "@/types/paper";
 import { DEMO_PAPER, DEMO_PAPER_ID } from "@/lib/demoPaper";
 
 export const API_BASE_URL: string = (
@@ -47,7 +47,7 @@ async function extractErrorMessage(response: Response): Promise<string> {
   return fallback;
 }
 
-async function request(url: string, init?: RequestInit): Promise<PaperResponse> {
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, init);
@@ -62,31 +62,51 @@ async function request(url: string, init?: RequestInit): Promise<PaperResponse> 
   }
 
   try {
-    return (await response.json()) as PaperResponse;
+    return (await response.json()) as T;
   } catch {
     throw new ApiError("Server returned an invalid response.", response.status);
   }
 }
 
 /**
- * Uploads a PDF and returns the processed paper.
+ * Uploads a PDF. The server validates it and answers 202 right away with the
+ * paper's id and per-section progress; sections are processed in the background.
  * POST {API_BASE_URL}/paper/upload  (multipart/form-data, field: "file")
  *
  * Note: Content-Type is deliberately NOT set so the browser can add the
  * multipart boundary automatically.
  */
-export async function uploadPaper(file: File): Promise<PaperResponse> {
+export async function uploadPaper(file: File): Promise<PaperProgress> {
   const formData = new FormData();
   formData.append("file", file);
 
-  return request(`${API_BASE_URL}/paper/upload`, {
+  return request<PaperProgress>(`${API_BASE_URL}/paper/upload`, {
     method: "POST",
     body: formData,
   });
 }
 
+/** Per-section processing state. GET {API_BASE_URL}/paper/{id}/status */
+export async function getPaperStatus(paperId: string): Promise<PaperProgress> {
+  return request<PaperProgress>(
+    `${API_BASE_URL}/paper/${encodeURIComponent(paperId)}/status`,
+    { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" }
+  );
+}
+
+/** Re-run one failed section (and any sections after it). */
+export async function retrySection(
+  paperId: string,
+  index: number
+): Promise<PaperProgress> {
+  return request<PaperProgress>(
+    `${API_BASE_URL}/paper/${encodeURIComponent(paperId)}/sections/${index}/retry`,
+    { method: "POST" }
+  );
+}
+
 /**
- * Fetches a previously processed (cached) paper.
+ * Fetches a finished paper (the server answers 409 until processing is complete).
  * GET {API_BASE_URL}/paper/{paper_id}
  *
  * The bundled demo paper is served locally so it works without a backend.
@@ -94,7 +114,7 @@ export async function uploadPaper(file: File): Promise<PaperResponse> {
 export async function getPaper(paperId: string): Promise<PaperResponse> {
   if (paperId === DEMO_PAPER_ID) return DEMO_PAPER;
 
-  return request(`${API_BASE_URL}/paper/${encodeURIComponent(paperId)}`, {
+  return request<PaperResponse>(`${API_BASE_URL}/paper/${encodeURIComponent(paperId)}`, {
     method: "GET",
     headers: { Accept: "application/json" },
     cache: "no-store",
