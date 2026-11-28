@@ -116,7 +116,7 @@ export default function HomePage() {
               <Microscope size={15} strokeWidth={1.8} />
             </span>
             <span className="text-[14px] font-semibold tracking-[-0.055em]">
-              paper<span className="text-neutral-400">/</span>interactive
+              paper2interactive
             </span>
           </a>
 
@@ -219,7 +219,7 @@ export default function HomePage() {
         </section>
 
         <footer className="mt-3 flex flex-col justify-between gap-3 border-t border-neutral-900/10 py-5 text-[10px] text-neutral-500 sm:flex-row sm:items-center">
-          <a href="/" className="font-semibold tracking-[-0.035em] text-neutral-800">paper/interactive</a>
+          <a href="/" className="font-semibold tracking-[-0.035em] text-neutral-800">paper2interactive</a>
           <span>Made for curious minds and research-driven work.</span>
           <a href="#workspace" className="transition-colors hover:text-neutral-900">Back to workspace ↑</a>
         </footer>
