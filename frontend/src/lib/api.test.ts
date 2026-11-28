@@ -1,0 +1,97 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError, getPaper, uploadPaper } from "./api";
+import { DEMO_PAPER, DEMO_PAPER_ID } from "./demoPaper";
+
+function mockFetch(impl: (url: string, init?: RequestInit) => Promise<Response>) {
+  const fn = vi.fn(impl);
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("getPaper", () => {
+  it("serves the bundled demo paper without hitting the network", async () => {
+    const fetchMock = mockFetch(async () => json({}));
+    await expect(getPaper(DEMO_PAPER_ID)).resolves.toEqual(DEMO_PAPER);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("requests /paper/{id} for real papers", async () => {
+    const fetchMock = mockFetch(async () => json({ paper_id: "abc" }));
+    await getPaper("abc");
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/paper\/abc$/);
+  });
+
+  it("url-encodes the id", async () => {
+    const fetchMock = mockFetch(async () => json({}));
+    await getPaper("a/b");
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/paper\/a%2Fb$/);
+  });
+
+  it("maps FastAPI string details to ApiError", async () => {
+    mockFetch(async () => json({ detail: "Paper 'x' not found." }, 404));
+    await expect(getPaper("x")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 404,
+      message: "Paper 'x' not found.",
+    });
+  });
+
+  it("joins validation error messages", async () => {
+    mockFetch(async () => json({ detail: [{ msg: "bad a" }, { msg: "bad b" }] }, 422));
+    await expect(getPaper("x")).rejects.toThrow("bad a; bad b");
+  });
+
+  it("falls back to a generic message for non-JSON errors", async () => {
+    mockFetch(async () => new Response("boom", { status: 500 }));
+    await expect(getPaper("x")).rejects.toThrow(/status 500/);
+  });
+
+  it("reports an unreachable server", async () => {
+    mockFetch(async () => {
+      throw new TypeError("failed to fetch");
+    });
+    const err = await getPaper("x").catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.message).toMatch(/Unable to reach the server/);
+  });
+});
+
+describe("uploadPaper", () => {
+  it("POSTs multipart form data to /paper/upload", async () => {
+    const fetchMock = mockFetch(async () => json({ paper_id: "new" }));
+    const file = new File(["%PDF-1.4"], "p.pdf", { type: "application/pdf" });
+
+    const paper = await uploadPaper(file);
+
+    expect(paper.paper_id).toBe("new");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/api\/paper\/upload$/);
+    expect(init?.method).toBe("POST");
+    const body = init?.body as FormData;
+    expect((body.get("file") as File).name).toBe("p.pdf");
+    // Content-Type must be left to the browser so the boundary is set.
+    expect(init?.headers).toBeUndefined();
+  });
+});
+
+describe("demo paper", () => {
+  it("satisfies the data contract constraints", () => {
+    expect(DEMO_PAPER.sections.length).toBeGreaterThan(0);
+    for (const s of DEMO_PAPER.sections) expect(s.page_number).toBeGreaterThanOrEqual(1);
+    for (const p of DEMO_PAPER.interactive_config.parameters) {
+      expect(p.min).toBeLessThan(p.max);
+      expect(p.default).toBeGreaterThanOrEqual(p.min);
+      expect(p.default).toBeLessThanOrEqual(p.max);
+      expect(p.step).toBeGreaterThan(0);
+    }
+  });
+});
