@@ -1,0 +1,126 @@
+# ROADMAP.md
+
+> We don't just visualize papers; we make understanding interactive, traceable, and measurable.
+
+Features are listed in build order; later items may depend on earlier ones. Status is one of `todo`, `in progress`, `done`. Per `CLAUDE.md`, every feature ships with tests and all tests must pass before it is marked `done`.
+
+---
+
+## 1. Minimum 5-page check
+**Status:** todo
+
+Reject PDFs shorter than 5 pages at upload, with a clear message, before any LLM work happens.
+
+**Acceptance criteria**
+- `POST /api/paper/upload` returns 422 for a PDF with fewer than 5 pages; the `detail` states the page count and the minimum (e.g. "This PDF has 2 pages; at least 5 are required.").
+- The minimum is configurable (`MIN_PAGES`, default 5) and a PDF with exactly 5 pages is accepted.
+- The frontend shows that message on the upload screen and does not navigate away.
+- Existing tests and e2e flows that use `tests/fixtures/short_paper.pdf` (2 pages) are updated to expect rejection; `long_paper.pdf` (7 pages) still succeeds.
+- A 5-page boundary fixture is added to `tests/fixtures/`.
+
+## 2. Chunked processing + checkpoints (SQLite)
+**Status:** todo
+
+Process a paper one section at a time and persist each result, so a failure resumes instead of restarting. This replaces the in-memory `PAPERS_DB`.
+
+**Acceptance criteria**
+- Papers, sections and per-section results are stored in SQLite (file path configurable; a temp DB is used in tests). `PAPERS_DB` is removed.
+- Each section's LLM result is saved as a checkpoint as soon as it completes; the paper is `processing`, `complete` or `failed`.
+- If processing fails or the server restarts midway, re-running resumes from the first section without a checkpoint and does not re-call the LLM for finished sections (asserted in a test with a fake provider that fails on section N).
+- Papers survive a backend restart (`GET /api/paper/{id}` works afterwards), which also closes the existing sessionStorage/404 gap.
+- The API exposes per-section status (`pending | running | done | failed`); the UI shows per-section progress while processing and a retry action for failed sections.
+- The mock-LLM path still works with no key, and the upload response shape stays compatible with `PaperData` once complete.
+
+## 3. Multiple paper upload + paper library page
+**Status:** todo
+**Depends on:** 2
+
+Upload several papers at once and browse everything processed so far.
+
+**Acceptance criteria**
+- The upload control accepts multiple PDFs; each is validated and processed independently, with its own progress and error state (one failure does not block the others).
+- `GET /api/papers` lists stored papers (id, title, authors, page count, status, created time); a `/library` page shows them with links to the reader.
+- Papers can be deleted from the library (API + UI) with confirmation.
+- Library state persists across restarts (backed by SQLite from item 2).
+- Backend, component and e2e tests cover multi-upload, partial failure, listing and delete.
+
+## 4. Source traceability
+**Status:** todo
+
+Every visual, chart and claim links back to the exact source sentence and page.
+
+**Acceptance criteria**
+- Generated claims, summaries and interactive elements carry source references (page number plus the verbatim sentence span) that come from the parser's text, never from the LLM's own wording; references that cannot be matched verbatim are dropped or flagged "unverified".
+- Clicking a claim, chart or visual highlights the matching sentence in the reader and scrolls to its page; the page badge and evidence popover stay consistent with it.
+- The data contract (`schemas.py`, `types/paper.ts`, `spec.md`) is extended with the reference type and kept in sync.
+- Tests cover reference verification (exact match, whitespace/hyphenation differences, no match) and the click-to-highlight behaviour.
+
+## 5. Pictorial + interactive models
+**Status:** todo
+
+Replace the fixed stand-in quadratic in `InteractiveDemo` with the paper's own method or equation, run live on toy data with sliders, and add pictorial diagrams for key concepts.
+
+**Acceptance criteria**
+- The backend/LLM produces a validated model spec for the paper's method (equation or update rule, variables, parameter ranges, toy-data generator); invalid or unsupported specs fall back to the existing stand-in with a visible "generic model" notice.
+- The frontend evaluates the spec safely (no `eval` of arbitrary code) and updates the plot live as sliders move; results are deterministic for a given seed.
+- At least two model types beyond the quadratic are supported and tested (e.g. linear regression fit, logistic/classification boundary), selected from the spec.
+- Key concepts get pictorial diagrams (SVG or canvas) tied to the paper's sections, each with a text alternative.
+- The demo still states assumptions and limitations, and ties its elements to source references (item 4).
+- Unit tests cover the evaluator and spec validation; an e2e test moves a slider and asserts the visual changes.
+
+## 6. Understanding analytics
+**Status:** todo
+
+Measure comprehension: a short quiz before and after reading, "explain it back" prompts graded against the paper, and a view of strong vs. weak concepts.
+
+**Acceptance criteria**
+- A short pre-reading quiz and a post-reading quiz (about 5 questions each) are generated from the paper's content, each question tied to a concept and a source reference.
+- "Explain it back" prompts accept free text and return a grade plus feedback grounded in cited passages of the paper; with no LLM key, a deterministic mock grader is used so tests run offline.
+- Results are stored per paper and per attempt in SQLite.
+- A dashboard shows pre vs. post score and, per concept, understood vs. weak. Use plain text/tables by default; add a chart only where it clearly helps (e.g. pre vs. post change), and justify it in the PR.
+- Tests cover quiz generation validation, grading, persistence and the dashboard's rendering from stored results.
+
+## 7. Compare papers
+**Status:** todo
+**Depends on:** 3
+
+Side-by-side comparison of two or more papers.
+
+**Acceptance criteria**
+- The user selects 2 or more papers from the library and opens a comparison page.
+- The comparison shows, per paper, problem, method, results and limitations in aligned columns/rows, each statement linked to its source (item 4).
+- Missing fields are shown explicitly ("not stated in paper") rather than invented.
+- The comparison is generated once and cached; works with the mock provider offline.
+- Tests cover the API shape, the cache, and the UI for 2 and 3 papers.
+
+## 8. Similar paper suggestions
+**Status:** todo
+
+Suggest related papers using the free Semantic Scholar recommendations API.
+
+**Acceptance criteria**
+- The reader page shows a "Similar papers" list (title, authors, year, link) for papers that can be matched to Semantic Scholar.
+- Matching and fetching happen server-side, with timeouts, caching in SQLite, and graceful degradation: if the API is down, rate-limited or the paper cannot be matched, the section shows a short message and the reader is unaffected.
+- No API key is required; an optional key from env is supported if present.
+- Tests use recorded/mocked responses only; no test calls the network.
+
+## 9. Test report (`TESTING.md`)
+**Status:** todo
+
+**Acceptance criteria**
+- `TESTING.md` at the repo root summarizes what is tested per layer (backend, frontend, e2e), how to run each suite and a single test, the fixtures used, and the latest results with date and counts.
+- Results are copied from an actual run made when the file is written, not estimated.
+- `CLAUDE.md` and `COMMANDS.md` link to it and stay consistent with it.
+
+## 10. Local model mode (last)
+**Status:** todo
+**Target hardware:** laptop with RTX 4060 8 GB VRAM, 16 GB RAM.
+
+Add Ollama `qwen3:8b` as a switchable provider, driven by small single-task agents instead of one large prompt.
+
+**Acceptance criteria**
+- `LLM_PROVIDER=ollama` (plus `OLLAMA_MODEL`, default `qwen3:8b`, and `OLLAMA_HOST`) selects a local provider; Gemini/OpenAI/mock behaviour is unchanged and still the fallback when Ollama is unreachable.
+- Work is split into small single-task agents with narrow prompts and JSON schemas: **Section** (summarize/structure one section), **Visual Planner** (model spec and diagrams), **Verifier** (checks outputs against source text and references), **Quiz** (questions and grading).
+- Each call fits the 8 GB budget: bounded context per call, sections processed sequentially via the item 2 checkpoints, no parallel model calls.
+- Verifier rejects outputs whose references or numbers are not in the source, and failed outputs are retried or fall back as configured.
+- Tests mock the Ollama HTTP API (no model needed in CI); a documented manual smoke test describes running against a real local model.

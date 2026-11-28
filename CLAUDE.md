@@ -4,6 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
+**Pitch: "We don't just visualize papers; we make understanding interactive, traceable, and measurable."**
+
+Planned work lives in [`ROADMAP.md`](ROADMAP.md): ten features in build order, each with acceptance criteria and a status. Check it before starting a feature, follow its acceptance criteria, and update the status when done. Several items change existing behaviour (e.g. #1 rejects papers under 5 pages, so `tests/fixtures/short_paper.pdf` becomes a rejection fixture; #2 replaces the in-memory `PAPERS_DB` with SQLite).
+
 Paper2Interactive: upload a research-paper PDF → FastAPI parses it, an LLM structures it → Next.js renders a section-by-section reader with page citations plus an interactive parameter-simulation widget. `spec.md` holds the data contract and intended layout; `WORKFLOW.md` is a multi-account prompt hand-off plan (Phase 1 scaffolding, the "7 accounts") and its task checklist is stale, so don't treat it as status. There is no CI, and no `.env.example` yet (spec lists one).
 
 ## Commands
