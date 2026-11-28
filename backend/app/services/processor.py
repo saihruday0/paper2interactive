@@ -42,6 +42,8 @@ def _process(paper_id: str) -> None:
     for state in db.get_section_states(paper_id):
         if state["status"] == "done":
             continue  # checkpoint exists: do not call the LLM again
+        if not db.paper_exists(paper_id):  # deleted while processing: stop quietly
+            return
         idx = state["idx"]
         db.set_section(paper_id, idx, "running")
         try:

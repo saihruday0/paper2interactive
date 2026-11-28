@@ -32,7 +32,7 @@ Process a paper one section at a time and persist each result, so a failure resu
 - The mock-LLM path still works with no key, and the upload response shape stays compatible with `PaperData` once complete.
 
 ## 3. Multiple paper upload + paper library page
-**Status:** todo
+**Status:** done
 **Depends on:** 2
 
 Upload several papers at once and browse everything processed so far.

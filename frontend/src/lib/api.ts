@@ -1,4 +1,4 @@
-import type { PaperProgress, PaperResponse } from "@/types/paper";
+import type { PaperProgress, PaperResponse, PaperSummary } from "@/types/paper";
 import { DEMO_PAPER, DEMO_PAPER_ID } from "@/lib/demoPaper";
 
 export const API_BASE_URL: string = (
@@ -119,4 +119,30 @@ export async function getPaper(paperId: string): Promise<PaperResponse> {
     headers: { Accept: "application/json" },
     cache: "no-store",
   });
+}
+
+/** All stored papers, newest first. GET {API_BASE_URL}/papers */
+export async function listPapers(): Promise<PaperSummary[]> {
+  return request<PaperSummary[]>(`${API_BASE_URL}/papers`, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+}
+
+/** Deletes a paper and its sections. DELETE {API_BASE_URL}/paper/{id} (204). */
+export async function deletePaper(paperId: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/paper/${encodeURIComponent(paperId)}`, {
+      method: "DELETE",
+    });
+  } catch {
+    throw new ApiError(
+      "Unable to reach the server. Check that the backend is running and try again."
+    );
+  }
+  if (!response.ok) {
+    throw new ApiError(await extractErrorMessage(response), response.status);
+  }
 }

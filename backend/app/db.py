@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
-from app.schemas import PaperData, PaperProgress, SectionProgress
+from app.schemas import PaperData, PaperProgress, PaperSummary, SectionProgress
 
 _DEFAULT_PATH = Path(__file__).resolve().parents[1] / "data" / "paper2interactive.db"
 
@@ -111,6 +111,54 @@ def get_result(paper_id: str) -> Optional[tuple[PaperData, str]]:
     if row is None or not row["result_json"]:
         return None
     return PaperData.model_validate_json(row["result_json"]), row["source"]
+
+
+def paper_exists(paper_id: str) -> bool:
+    with connect() as c:
+        row = c.execute("SELECT 1 FROM papers WHERE id = ?", (paper_id,)).fetchone()
+    return row is not None
+
+
+def delete_paper(paper_id: str) -> bool:
+    """Delete a paper and (via ON DELETE CASCADE) its sections. False if unknown."""
+    with connect() as c:
+        cur = c.execute("DELETE FROM papers WHERE id = ?", (paper_id,))
+    return cur.rowcount > 0
+
+
+def list_papers() -> List[PaperSummary]:
+    """All stored papers, newest first. Title/authors prefer the finished result."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT p.id, p.status, p.parsed_json, p.result_json, p.created_at, "
+            "(SELECT COUNT(*) FROM sections s WHERE s.paper_id = p.id) AS total, "
+            "(SELECT COUNT(*) FROM sections s WHERE s.paper_id = p.id "
+            " AND s.status = 'done') AS done "
+            "FROM papers p ORDER BY p.created_at DESC, p.rowid DESC"
+        ).fetchall()
+
+    out: List[PaperSummary] = []
+    for r in rows:
+        parsed = json.loads(r["parsed_json"])
+        title = (parsed.get("title") or "").strip()
+        authors = list((parsed.get("metadata") or {}).get("authors") or [])
+        if r["result_json"]:
+            result = json.loads(r["result_json"])
+            title = (result.get("title") or "").strip() or title
+            authors = result.get("authors") or authors
+        out.append(
+            PaperSummary(
+                paper_id=r["id"],
+                title=title or "Untitled paper",
+                authors=authors,
+                page_count=int(parsed.get("page_count") or 0),
+                status=r["status"],
+                created_at=r["created_at"],
+                sections_done=r["done"],
+                sections_total=r["total"],
+            )
+        )
+    return out
 
 
 def paper_ids_with_status(status: str) -> List[str]:

@@ -37,6 +37,7 @@ export default function HomePage() {
 
           <nav className="hidden items-center gap-7 text-[11px] text-neutral-700 md:flex">
             <a href="#workspace" className="transition-colors hover:text-black">Workspace</a>
+            <a href="/library" className="transition-colors hover:text-black">Library</a>
             <a href="#examples" className="transition-colors hover:text-black">Examples</a>
             <a href="#workflow" className="transition-colors hover:text-black">How it works</a>
           </nav>

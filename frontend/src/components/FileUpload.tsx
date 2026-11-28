@@ -33,6 +33,16 @@ const PROCESSING_STEPS = [
 
 const STEP_ADVANCE_DELAYS_MS = [1800, 5200] as const;
 
+const MAX_PARALLEL_UPLOADS = 3;
+
+type BatchItem = {
+  id: number;
+  file: File;
+  status: "queued" | "uploading" | "done" | "error";
+  paperId?: string;
+  error?: string;
+};
+
 type UploadState =
   | { status: "idle" }
   | { status: "processing"; file: File; step: number }
@@ -85,8 +95,16 @@ export default function FileUpload({
   const [error, setError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
+  // A multi-file batch stays on screen (locking the drop zone) until dismissed.
+  const [batch, setBatch] = useState<BatchItem[] | null>(null);
+  const batchBusy =
+    batch !== null &&
+    batch.some((i) => i.status === "queued" || i.status === "uploading");
+
   const isBusy =
-    state.status === "processing" || state.status === "success";
+    state.status === "processing" ||
+    state.status === "success" ||
+    batch !== null;
 
   const clearTimers = useCallback(() => {
     timers.current.forEach(clearTimeout);
@@ -162,6 +180,53 @@ export default function FileUpload({
     [clearTimers, onUploadSuccess, onSuccess, router]
   );
 
+  const patchItem = useCallback((id: number, patch: Partial<BatchItem>) => {
+    if (!mounted.current) return;
+    setBatch((prev) =>
+      prev ? prev.map((i) => (i.id === id ? { ...i, ...patch } : i)) : prev
+    );
+  }, []);
+
+  const startBatch = useCallback(
+    async (files: File[]) => {
+      setError(null);
+      const items: BatchItem[] = files.map((file, id) => {
+        const invalid = validateFile(file);
+        return invalid
+          ? { id, file, status: "error", error: invalid }
+          : { id, file, status: "queued" };
+      });
+      setBatch(items);
+
+      const queue = items.filter((i) => i.status === "queued");
+      const callback = onUploadSuccess ?? onSuccess;
+
+      const worker = async () => {
+        for (let item = queue.shift(); item; item = queue.shift()) {
+          patchItem(item.id, { status: "uploading" });
+          try {
+            const paper = await uploadPaper(item.file);
+            patchItem(item.id, { status: "done", paperId: paper.paper_id });
+            callback?.(paper);
+          } catch (err) {
+            patchItem(item.id, {
+              status: "error",
+              error:
+                err instanceof ApiError
+                  ? err.message
+                  : "Something went wrong while uploading this paper.",
+            });
+          }
+        }
+      };
+
+      await Promise.all(
+        Array.from({ length: MAX_PARALLEL_UPLOADS }, () => worker())
+      );
+    },
+    [onUploadSuccess, onSuccess, patchItem]
+  );
+
   const handleFile = useCallback(
     (file: File | undefined | null) => {
       if (!file || isBusy) return;
@@ -178,8 +243,22 @@ export default function FileUpload({
     [isBusy, startUpload]
   );
 
+  const handleFiles = useCallback(
+    (list: FileList | File[] | null | undefined) => {
+      const files = Array.from(list ?? []);
+      if (files.length === 0 || isBusy) return;
+      if (files.length === 1) {
+        setBatch(null);
+        handleFile(files[0]);
+      } else {
+        void startBatch(files);
+      }
+    },
+    [isBusy, handleFile, startBatch]
+  );
+
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
-    handleFile(event.target.files?.[0]);
+    handleFiles(event.target.files);
     event.target.value = "";
   };
 
@@ -229,14 +308,7 @@ export default function FileUpload({
 
     if (isBusy) return;
 
-    const files = event.dataTransfer.files;
-
-    if (files.length > 1) {
-      setError("Please drop a single PDF file.");
-      return;
-    }
-
-    handleFile(files[0]);
+    handleFiles(event.dataTransfer.files);
   };
 
   return (
@@ -252,6 +324,7 @@ export default function FileUpload({
         ref={inputRef}
         type="file"
         accept=".pdf,application/pdf"
+        multiple
         className="sr-only"
         onChange={handleInputChange}
         tabIndex={-1}
@@ -261,7 +334,7 @@ export default function FileUpload({
       <div
         role={isBusy ? undefined : "button"}
         tabIndex={isBusy ? undefined : 0}
-        aria-disabled={isBusy}
+        aria-disabled={isBusy && !batch}
         aria-label="Import or drop your paper PDF"
         onClick={openPicker}
         onKeyDown={handleKeyDown}
@@ -281,7 +354,13 @@ export default function FileUpload({
             : "",
         ].join(" ")}
       >
-        {state.status === "idle" ? (
+        {batch ? (
+          <BatchView
+            items={batch}
+            busy={batchBusy}
+            onReset={() => setBatch(null)}
+          />
+        ) : state.status === "idle" ? (
           <div className="flex flex-col items-center">
             <div
               className={[
@@ -306,7 +385,7 @@ export default function FileUpload({
             </h2>
 
             <p className="mt-2 max-w-sm text-[11px] leading-5 text-neutral-500">
-              Choose a file from your device or drag it into this space.
+              Choose one or more files from your device or drag them into this space.
             </p>
 
             <span className="mt-5 inline-flex h-8 items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 text-[10px] font-medium text-neutral-700 shadow-sm">
@@ -336,7 +415,7 @@ export default function FileUpload({
           </span>
         </div>
 
-        {state.status === "idle" && (
+        {state.status === "idle" && !batch && (
           <span className="font-mono text-[9px] uppercase tracking-wider text-neutral-400">
             Ready to import
           </span>
@@ -382,6 +461,93 @@ export default function FileUpload({
         )}
       </div>
     </section>
+  );
+}
+
+function BatchView({
+  items,
+  busy,
+  onReset,
+}: {
+  items: BatchItem[];
+  busy: boolean;
+  onReset: () => void;
+}) {
+  const ok = items.filter((i) => i.status === "done").length;
+  const failed = items.filter((i) => i.status === "error").length;
+
+  return (
+    <div className="mx-auto w-full max-w-md text-left" aria-busy={busy}>
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-[11px] font-semibold text-neutral-900">
+          {busy ? "Uploading papers" : "Uploads finished"}
+        </h3>
+        <span className="font-mono text-[10px] tabular-nums text-neutral-500">
+          {ok}/{items.length} uploaded{failed > 0 ? ` · ${failed} failed` : ""}
+        </span>
+      </div>
+
+      <ul className="space-y-2">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            data-status={item.status}
+            className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-white/90 p-3"
+          >
+            <FileText size={16} className="mt-0.5 shrink-0 text-neutral-500" />
+            <div className="min-w-0 flex-1">
+              <p
+                title={item.file.name}
+                className="truncate text-[11px] font-semibold text-neutral-900"
+              >
+                {item.file.name}
+              </p>
+              {item.status === "error" ? (
+                <p role="alert" className="mt-0.5 text-[10px] leading-4 text-red-700">
+                  {item.error}
+                </p>
+              ) : (
+                <p className="mt-0.5 text-[10px] text-neutral-500">
+                  {formatBytes(item.file.size)}
+                </p>
+              )}
+            </div>
+            {item.status === "done" && item.paperId ? (
+              <a
+                href={`/paper/${encodeURIComponent(item.paperId)}`}
+                className="shrink-0 text-[10px] font-medium text-emerald-700 hover:underline"
+              >
+                Open
+              </a>
+            ) : item.status === "error" ? (
+              <AlertCircle size={14} className="shrink-0 text-red-600" />
+            ) : (
+              <span className="shrink-0 font-mono text-[9px] uppercase text-neutral-500">
+                {item.status === "uploading" ? "Uploading…" : "Queued"}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {!busy && (
+        <div className="mt-4 flex items-center gap-4 text-[10px]">
+          <a href="/library" className="font-medium text-neutral-900 hover:underline">
+            View library
+          </a>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onReset();
+            }}
+            className="text-neutral-600 hover:text-neutral-900"
+          >
+            Upload more
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

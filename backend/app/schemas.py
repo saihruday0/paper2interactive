@@ -71,5 +71,18 @@ class PaperProgress(BaseModel):
     sections: List[SectionProgress] = Field(default_factory=list)
 
 
+class PaperSummary(BaseModel):
+    """One row of the paper library (GET /api/papers)."""
+
+    paper_id: str
+    title: str
+    authors: List[str] = Field(default_factory=list)
+    page_count: int = 0
+    status: PaperStatus
+    created_at: float
+    sections_done: int = 0
+    sections_total: int = 0
+
+
 # Alias for backwards and spec compatibility
 PaperResponse = PaperData

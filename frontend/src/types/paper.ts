@@ -61,3 +61,15 @@ export interface PaperProgress {
   error: string | null;
   sections: SectionProgress[];
 }
+
+/** Mirrors schemas.PaperSummary: one row of GET /api/papers. */
+export interface PaperSummary {
+  paper_id: string;
+  title: string;
+  authors: string[];
+  page_count: number;
+  status: PaperStatus;
+  created_at: number;
+  sections_done: number;
+  sections_total: number;
+}

@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, getPaper, getPaperStatus, retrySection, uploadPaper } from "./api";
+import {
+  ApiError,
+  deletePaper,
+  getPaper,
+  getPaperStatus,
+  listPapers,
+  retrySection,
+  uploadPaper,
+} from "./api";
 import { DEMO_PAPER, DEMO_PAPER_ID } from "./demoPaper";
 
 function mockFetch(impl: (url: string, init?: RequestInit) => Promise<Response>) {
@@ -115,5 +123,35 @@ describe("demo paper", () => {
       expect(p.default).toBeLessThanOrEqual(p.max);
       expect(p.step).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("library api", () => {
+  it("listPapers GETs /papers", async () => {
+    const fetchMock = mockFetch(async () => json([{ paper_id: "a" }]));
+    await expect(listPapers()).resolves.toEqual([{ paper_id: "a" }]);
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/papers$/);
+  });
+
+  it("deletePaper sends DELETE to the encoded paper url", async () => {
+    const fetchMock = mockFetch(async () => new Response(null, { status: 204 }));
+    await expect(deletePaper("a/b")).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/paper\/a%2Fb$/);
+    expect(fetchMock.mock.calls[0][1]?.method).toBe("DELETE");
+  });
+
+  it("deletePaper maps server errors to ApiError", async () => {
+    mockFetch(async () => json({ detail: "Paper 'x' not found." }, 404));
+    await expect(deletePaper("x")).rejects.toMatchObject({
+      message: "Paper 'x' not found.",
+      status: 404,
+    });
+  });
+
+  it("deletePaper reports an unreachable server", async () => {
+    mockFetch(async () => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(deletePaper("x")).rejects.toThrow(/Unable to reach the server/);
   });
 });

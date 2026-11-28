@@ -57,6 +57,9 @@ def mount_routers() -> None:
     router = getattr(module, "router", None)
     if router is not None:
         app.include_router(router, prefix="/api/paper", tags=["paper"])
+    library = getattr(module, "library_router", None)
+    if library is not None:
+        app.include_router(library, prefix="/api/papers", tags=["library"])
 
 
 mount_routers()

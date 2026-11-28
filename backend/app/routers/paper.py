@@ -13,19 +13,22 @@ from __future__ import annotations
 import logging
 import os
 import uuid
+from typing import List
 
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from app import db
 from app.schemas import PaperData as PaperResponse
-from app.schemas import PaperProgress
+from app.schemas import PaperProgress, PaperSummary
 from app.services import processor
 from app.services.pdf_parser import PDFParseError, count_pages, extract_paper_structure
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+# Mounted at /api/papers (plural) by main.py: the library listing.
+library_router = APIRouter()
 
 _MAX_UPLOAD_BYTES = int(float(os.getenv("MAX_UPLOAD_MB", "25")) * 1024 * 1024)
 _READ_CHUNK = 1024 * 1024
@@ -153,6 +156,18 @@ async def retry_section(
         )
     background_tasks.add_task(processor.process_paper, paper_id)
     return await _progress_or_404(paper_id)
+
+
+@router.delete("/{paper_id}", status_code=204)
+async def delete_paper(paper_id: str) -> Response:
+    if not await run_in_threadpool(db.delete_paper, paper_id):
+        raise HTTPException(status_code=404, detail=f"Paper '{paper_id}' not found.")
+    return Response(status_code=204)
+
+
+@library_router.get("", response_model=List[PaperSummary])
+async def list_papers() -> List[PaperSummary]:
+    return await run_in_threadpool(db.list_papers)
 
 
 @router.get("/{paper_id}", response_model=PaperResponse)

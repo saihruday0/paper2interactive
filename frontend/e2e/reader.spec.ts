@@ -55,3 +55,37 @@ test("rejects a non-PDF on the home page", async ({ page }) => {
   });
   await expect(page.getByText(/Only PDF files/)).toBeVisible();
 });
+
+test("multi-upload: one bad PDF does not block the other; library lists and deletes", async ({ page }) => {
+  await page.goto("/library");
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  const rows = page.getByTestId("library-row");
+  await expect(rows.first().or(page.getByText(/No papers yet/))).toBeVisible();
+  const before = await rows.count();
+
+  await page.goto("/");
+  await page.getByLabel("Choose a research paper PDF").setInputFiles([
+    path.join(FIXTURES, "five_page_paper.pdf"),
+    path.join(FIXTURES, "short_paper.pdf"),
+  ]);
+
+  await expect(page.getByText("Uploads finished")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("This PDF has 2 pages; at least 5 are required.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open" })).toHaveCount(1);
+  await expect(page).toHaveURL(/localhost:3000\/$/); // no redirect for a batch
+
+  await page.getByRole("link", { name: "View library" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(rows).toHaveCount(before + 1);
+
+  // Cancel keeps it; confirm removes it, and it stays gone after a reload.
+  await rows.first().getByRole("button", { name: /^Delete / }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(rows).toHaveCount(before + 1);
+
+  await rows.first().getByRole("button", { name: /^Delete / }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(rows).toHaveCount(before);
+  await page.reload();
+  await expect(rows).toHaveCount(before);
+});
