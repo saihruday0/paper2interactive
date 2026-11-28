@@ -50,7 +50,7 @@
   > Read the attached `spec.md`. Your task is:
   > 1. Define `frontend/src/types/paper.ts` matching the backend schema in `spec.md`.
   > 2. Provide `frontend/src/lib/api.ts` with typed fetch utilities (`uploadPaper(file: File): Promise<PaperResponse>`, `getPaper(id: string): Promise<PaperResponse>`).
-  > 3. Provide `frontend/src/app/globals.css` and `frontend/tailwind.config.ts` configured for a dark, minimalist scientific dashboard (slate/zinc palette with subtle indigo/cyan accents).
+  > 3. Provide `frontend/src/app/globals.css` and `frontend/tailwind.config.ts` configured for a light, minimalist scientific dashboard (near-white canvas, neutral ink, subtle cyan accent).
   > Ensure types are 100% strict and match backend properties."
 * **What you do**: Put files in `frontend/src/types/`, `frontend/src/lib/`, and root config.
 
@@ -62,7 +62,7 @@
   > "You are Frontend Engineer 2 for Paper2Interactive. 
   > Attached are `spec.md`, `frontend/src/types/paper.ts`, and `frontend/src/lib/api.ts`.
   > Build `frontend/src/components/FileUpload.tsx` and the homepage `frontend/src/app/page.tsx`:
-  > 1. Minimalist dark UI drag-and-drop zone for research paper PDFs.
+  > 1. Minimalist light UI drag-and-drop zone for research paper PDFs.
   > 2. Validation for file size (< 15MB) and `.pdf` extension.
   > 3. Animated scientific processing indicator ('Extracting sections...', 'Grounding citations...', 'Generating simulation parameters...').
   > 4. Upon completion, redirect to `/paper/[id]` or load the data in view.
@@ -81,7 +81,7 @@
   > 2. Each section shows a pill badge for `Page X` grounding.
   > 3. Clicking or hovering a passage reveals an evidence popover or highlights the source context.
   > 4. Sticky sidebar with navigation links to jump between sections (Abstract, Methodology, Interactive Demo, Results).
-  > 5. Dark mode, readable typography (`prose-invert`), clean scientific styling."
+  > 5. Light theme, readable typography, clean scientific styling."
 * **What you do**: Save to `frontend/src/components/PaperViewer.tsx`.
 
 ---

@@ -1,4 +1,5 @@
 import type { PaperResponse } from "@/types/paper";
+import { DEMO_PAPER, DEMO_PAPER_ID } from "@/lib/demoPaper";
 
 export const API_BASE_URL: string = (
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api"
@@ -69,7 +70,7 @@ async function request(url: string, init?: RequestInit): Promise<PaperResponse> 
 
 /**
  * Uploads a PDF and returns the processed paper.
- * POST {API_BASE_URL}/upload  (multipart/form-data, field: "file")
+ * POST {API_BASE_URL}/paper/upload  (multipart/form-data, field: "file")
  *
  * Note: Content-Type is deliberately NOT set so the browser can add the
  * multipart boundary automatically.
@@ -78,7 +79,7 @@ export async function uploadPaper(file: File): Promise<PaperResponse> {
   const formData = new FormData();
   formData.append("file", file);
 
-  return request(`${API_BASE_URL}/upload`, {
+  return request(`${API_BASE_URL}/paper/upload`, {
     method: "POST",
     body: formData,
   });
@@ -86,10 +87,14 @@ export async function uploadPaper(file: File): Promise<PaperResponse> {
 
 /**
  * Fetches a previously processed (cached) paper.
- * GET {API_BASE_URL}/{paper_id}
+ * GET {API_BASE_URL}/paper/{paper_id}
+ *
+ * The bundled demo paper is served locally so it works without a backend.
  */
 export async function getPaper(paperId: string): Promise<PaperResponse> {
-  return request(`${API_BASE_URL}/${encodeURIComponent(paperId)}`, {
+  if (paperId === DEMO_PAPER_ID) return DEMO_PAPER;
+
+  return request(`${API_BASE_URL}/paper/${encodeURIComponent(paperId)}`, {
     method: "GET",
     headers: { Accept: "application/json" },
     cache: "no-store",

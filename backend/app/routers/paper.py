@@ -2,8 +2,8 @@
 paper.py: upload + retrieval endpoints for Paper2Interactive.
 
 Mount in main.py, e.g.:
-    app.include_router(paper.router, prefix="/paper", tags=["paper"])
-which exposes POST /paper/upload and GET /paper/{paper_id}.
+    app.include_router(paper.router, prefix="/api/paper", tags=["paper"])
+which exposes POST /api/paper/upload and GET /api/paper/{paper_id}.
 """
 
 from __future__ import annotations

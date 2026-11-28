@@ -35,13 +35,13 @@ async def health_check() -> dict:
 
 
 def mount_routers() -> None:
-    """Mount the paper router under /api once app/routers/paper.py defines `router`."""
+    """Mount the paper router under /api/paper once app/routers/paper.py defines `router`."""
     if importlib.util.find_spec("app.routers.paper") is None:
         return
     module = importlib.import_module("app.routers.paper")
     router = getattr(module, "router", None)
     if router is not None:
-        app.include_router(router, prefix="/api", tags=["paper"])
+        app.include_router(router, prefix="/api/paper", tags=["paper"])
 
 
 mount_routers()

@@ -1,7 +1,6 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -10,24 +9,25 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "#0c0c0c",
+        // Light theme (intentional): near-white canvas, neutral ink, soft borders.
+        background: "#fcfcfd",
         surface: {
-          DEFAULT: "#141414",
-          raised: "#1b1b1b",
-          hover: "#222222",
+          DEFAULT: "#ffffff",
+          raised: "#f8fafc",
+          hover: "#f4f4f5",
         },
         border: {
-          DEFAULT: "#292929",
-          strong: "#404040",
+          DEFAULT: "#e5e5e5",
+          strong: "#a3a3a3",
         },
         foreground: {
-          DEFAULT: "#ededed",
-          muted: "#a1a1aa",
-          subtle: "#71717a",
+          DEFAULT: "#242424",
+          muted: "#525252",
+          subtle: "#737373",
         },
         accent: {
-          DEFAULT: "#d4d4d4",
-          muted: "rgba(255,255,255,0.06)",
+          DEFAULT: "#0e7490",
+          muted: "rgba(14,116,144,0.08)",
         },
       },
       fontFamily: {
@@ -50,7 +50,7 @@ const config: Config = {
         editorial: "-0.045em",
       },
       boxShadow: {
-        panel: "0 1px 2px rgba(0,0,0,0.18)",
+        panel: "0 1px 2px rgba(30,41,59,0.06)",
       },
       keyframes: {
         "fade-in": {

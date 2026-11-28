@@ -4,7 +4,7 @@
 Paper2Interactive transforms scientific research PDFs into interactive, evidence-grounded reading experiences with structured sectioning, citations, and interactive parameter explorations.
 
 ## 2. Tech Stack
-- Frontend: Next.js 14+ (App Router), TypeScript, Tailwind CSS, Lucide-react, Recharts / Plotly.js.
+- Frontend: Next.js 14+ (App Router), TypeScript, Tailwind CSS, Lucide-react, Recharts / Plotly.js. UI uses a **light theme** (near-white `#fcfcfd` canvas, neutral ink, soft borders, subtle cyan accent); dark mode is intentionally not supported.
 - Backend: Python 3.11+, FastAPI, PyMuPDF (fitz), Pydantic v2.
 - LLM Provider: Google Gemini API or OpenAI API (structured JSON output mode).
 - Target Paper for Review 2: A standard ML/Algorithm paper (e.g., standard gradient descent / learning rate dynamics or linear regression paper) to demonstrate validated interactive parameter simulation.
@@ -23,7 +23,7 @@ paper2interactive/
 │   │   │   └── llm_service.py   # Structured extraction via LLM
 │   │   └── routers/
 │   │       ├── __init__.py
-│   │       └── paper.py         # /upload, /process, /paper/{id} endpoints
+│   │       └── paper.py         # POST /api/paper/upload, GET /api/paper/{id}
 │   ├── requirements.txt
 │   └── .env.example
 └── frontend/
@@ -43,6 +43,12 @@ paper2interactive/
     ├── package.json
     ├── tailwind.config.ts
     └── tsconfig.json
+
+## 3a. API Routes
+- `GET  /api/health` — health check.
+- `POST /api/paper/upload` — multipart `file` (PDF); parses, structures and returns `PaperData`. Response header `X-Paper-Source: llm|mock`.
+- `GET  /api/paper/{paper_id}` — fetch a previously processed paper (in-memory cache, lost on restart).
+- The reader route `/paper/demo-gradient-descent` is served from a bundled sample (`frontend/src/lib/demoPaper.ts`) and needs no backend.
 
 ## 4. Universal Data Contract (Pydantic / TypeScript)
 ```json
