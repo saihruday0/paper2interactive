@@ -29,6 +29,7 @@ Two virtualenvs exist (`backend/venv` and a root `.venv`), both git-ignored. `CO
 
 ```powershell
 # Backend (from backend/) - pytest + FastAPI TestClient; an autouse fixture strips LLM keys so the mock path is always used
+pip install -r requirements-dev.txt   # first time only
 .\venv\Scripts\python -m pytest
 .\venv\Scripts\python -m pytest tests/test_api.py::test_health      # single test
 

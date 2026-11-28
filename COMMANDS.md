@@ -13,6 +13,7 @@ http://localhost:3000
 # Tests
 
 # Backend (from backend/; uses the mock LLM, no API key or internet needed)
+pip install -r requirements-dev.txt   # first time only
 .\venv\Scripts\python -m pytest
 .\venv\Scripts\python -m pytest tests/test_api.py::test_health   # single test
 
