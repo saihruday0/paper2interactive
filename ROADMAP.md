@@ -7,7 +7,7 @@ Features are listed in build order; later items may depend on earlier ones. Stat
 ---
 
 ## 1. Minimum 5-page check
-**Status:** todo
+**Status:** done
 
 Reject PDFs shorter than 5 pages at upload, with a clear message, before any LLM work happens.
 

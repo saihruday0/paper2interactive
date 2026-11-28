@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.pdf_parser import PDFParseError, extract_paper_structure
+from app.services.pdf_parser import PDFParseError, count_pages, extract_paper_structure
 
 
 def test_long_paper_sections_and_pages(long_pdf):
@@ -68,3 +68,16 @@ def test_blank_pdf_has_no_sections_and_warns():
 def test_invalid_input_raises(data):
     with pytest.raises(PDFParseError):
         extract_paper_structure(data)
+
+
+def test_count_pages(long_pdf, short_pdf, five_page_pdf, four_page_pdf):
+    assert count_pages(long_pdf) == 7
+    assert count_pages(short_pdf) == 2
+    assert count_pages(four_page_pdf) == 4
+    assert count_pages(five_page_pdf) == 5
+
+
+@pytest.mark.parametrize("data", [b"", b"not a pdf at all"])
+def test_count_pages_invalid_input_raises(data):
+    with pytest.raises(PDFParseError):
+        count_pages(data)

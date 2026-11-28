@@ -17,7 +17,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.schemas import PaperData as PaperResponse
 from app.services.llm_service import build_paper_response_with_source
-from app.services.pdf_parser import PDFParseError, extract_paper_structure
+from app.services.pdf_parser import PDFParseError, count_pages, extract_paper_structure
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,14 @@ PAPERS_DB: dict[str, PaperResponse] = {}
 _MAX_UPLOAD_BYTES = int(float(os.getenv("MAX_UPLOAD_MB", "25")) * 1024 * 1024)
 _MAX_CACHED_PAPERS = int(os.getenv("MAX_CACHED_PAPERS", "200"))
 _READ_CHUNK = 1024 * 1024
+
+
+def _min_pages() -> int:
+    """Minimum PDF length (env MIN_PAGES, default 5); read per request."""
+    try:
+        return max(1, int(os.getenv("MIN_PAGES", "5")))
+    except ValueError:
+        return 5
 
 _PDF_MIME_TYPES = {
     "application/pdf",
@@ -82,6 +90,24 @@ async def upload_paper(
     if b"%PDF-" not in pdf_bytes[:1024]:
         raise HTTPException(
             status_code=400, detail="File content is not a valid PDF."
+        )
+
+    try:
+        page_count = await run_in_threadpool(count_pages, pdf_bytes)
+    except PDFParseError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Unexpected PDF page-count failure")
+        raise HTTPException(status_code=500, detail="Failed to read PDF.") from exc
+
+    minimum = _min_pages()
+    if page_count < minimum:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"This PDF has {page_count} page{'s' if page_count != 1 else ''}; "
+                f"at least {minimum} are required."
+            ),
         )
 
     try:

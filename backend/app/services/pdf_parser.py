@@ -469,6 +469,19 @@ def _fallback_page_chunks(pages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 # Public API
 # --------------------------------------------------------------------------- #
 
+def count_pages(pdf_bytes: bytes) -> int:
+    """Return the page count without extracting text (no OCR, cheap).
+
+    Raises:
+        PDFParseError: if the PDF cannot be opened (corrupt/empty/encrypted).
+    """
+    doc = _open_document(pdf_bytes)
+    try:
+        return doc.page_count
+    finally:
+        doc.close()
+
+
 def extract_paper_structure(pdf_bytes: bytes) -> dict:
     """
     Parse a scientific PDF into metadata, page-tagged text, and sections.

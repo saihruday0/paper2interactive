@@ -33,5 +33,15 @@ def short_pdf() -> bytes:
 
 
 @pytest.fixture
+def five_page_pdf() -> bytes:
+    return (FIXTURES / "five_page_paper.pdf").read_bytes()
+
+
+@pytest.fixture
+def four_page_pdf() -> bytes:
+    return (FIXTURES / "four_page_paper.pdf").read_bytes()
+
+
+@pytest.fixture
 def fixtures_dir() -> Path:
     return FIXTURES

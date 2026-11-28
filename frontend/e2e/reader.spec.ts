@@ -34,6 +34,18 @@ test("demo paper loads on the reader page and the simulation reacts to sliders",
   await expect(page.getByText("Diverging", { exact: true })).toBeVisible();
 });
 
+test("rejects a PDF under 5 pages with a clear message and stays on the upload page", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "short_paper.pdf"));
+
+  await expect(
+    page.getByText("This PDF has 2 pages; at least 5 are required."),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/localhost:3000\/$/);
+});
+
 test("rejects a non-PDF on the home page", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Choose a research paper PDF").setInputFiles({

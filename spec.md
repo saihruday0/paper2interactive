@@ -46,7 +46,7 @@ paper2interactive/
 
 ## 3a. API Routes
 - `GET  /api/health` — health check.
-- `POST /api/paper/upload` — multipart `file` (PDF); parses, structures and returns `PaperData`. Response header `X-Paper-Source: llm|mock`.
+- `POST /api/paper/upload` — multipart `file` (PDF); parses, structures and returns `PaperData`. Returns 422 `"This PDF has N page(s); at least 5 are required."` when the PDF has fewer than `MIN_PAGES` (default 5) pages. Response header `X-Paper-Source: llm|mock`.
 - `GET  /api/paper/{paper_id}` — fetch a previously processed paper (in-memory cache, lost on restart).
 - The reader route `/paper/demo-gradient-descent` is served from a bundled sample (`frontend/src/lib/demoPaper.ts`) and needs no backend.
 
