@@ -24,6 +24,27 @@ test("upload a paper -> reader page loads with sections and simulation", async (
   ).toBeVisible();
 });
 
+test("clicking a source chip highlights the cited sentence on its page", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "long_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+
+  // The methodology section's chip points at page 3 of long_paper.pdf.
+  const chip = page.getByRole("button", { name: "Locate source (p. 3)" }).first();
+  await expect(chip).toBeVisible();
+  await chip.click();
+
+  const panel = page.getByTestId("source-text").first();
+  await expect(panel).toContainText("page 3");
+  await expect(panel.locator("mark")).toBeVisible();
+  await expect(panel.locator("mark")).toContainText(/assume|update rule/i);
+
+  await page.getByRole("button", { name: "Clear highlight" }).click();
+  await expect(page.getByTestId("source-text")).toHaveCount(0);
+});
+
 test("demo paper loads on the reader page and the simulation reacts to sliders", async ({ page }) => {
   await page.goto("/paper/demo-gradient-descent");
 

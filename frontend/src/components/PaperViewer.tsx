@@ -10,7 +10,8 @@ import {
   FileText,
   Quote,
 } from 'lucide-react';
-import type { PaperResponse, PaperSection } from '@/types/paper';
+import { splitByQuote } from '@/lib/highlight';
+import type { PaperResponse, PaperSection, SourceRef } from '@/types/paper';
 
 /* -------------------------------------------------------------------------- */
 /*  Types                                                                      */
@@ -49,10 +50,114 @@ function scrollToId(id: string) {
   const reduceMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)',
   ).matches;
-  el.scrollIntoView({
+  el.scrollIntoView?.({
     behavior: reduceMotion ? 'auto' : 'smooth',
     block: 'start',
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Source chip: links a claim to the exact sentence it came from              */
+/* -------------------------------------------------------------------------- */
+
+function SourceChip({
+  source,
+  active,
+  onSelect,
+}: {
+  source?: SourceRef | null;
+  active: boolean;
+  onSelect: (source: SourceRef) => void;
+}) {
+  if (!source) return null;
+  if (!source.verified) {
+    return (
+      <span
+        title="This quote could not be matched verbatim in the PDF text."
+        className="inline-flex items-center rounded-full border border-dashed border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+      >
+        Unverified source
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(source)}
+      aria-pressed={active}
+      aria-label={`Locate source (p. ${source.page_number})`}
+      data-source-chip
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+        active
+          ? 'border-amber-300 bg-amber-100 text-amber-900'
+          : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 hover:text-neutral-900'
+      }`}
+    >
+      <Quote className="h-3 w-3" aria-hidden="true" />
+      Source · p. {source.page_number}
+    </button>
+  );
+}
+
+/** The section text with the selected source sentence highlighted. */
+function SourceTextPanel({
+  section,
+  source,
+  sourceUrl,
+  onClear,
+}: {
+  section: PaperSection;
+  source: SourceRef;
+  sourceUrl?: string;
+  onClear: () => void;
+}) {
+  const parts = splitByQuote(section.grounded_text, source.quote);
+  return (
+    <div
+      data-testid="source-text"
+      className="mt-4 rounded-md border border-amber-200 bg-amber-50/40 p-4"
+    >
+      <div className="mb-2 flex items-center justify-between gap-3 text-xs text-neutral-600">
+        <span>Source text · page {source.page_number}</span>
+        <span className="flex items-center gap-3">
+          {sourceUrl && (
+            <a
+              href={`${sourceUrl}#page=${source.page_number}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-neutral-700 hover:text-neutral-950"
+            >
+              Open in PDF
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={onClear}
+            className="rounded text-neutral-700 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+          >
+            Clear highlight
+          </button>
+        </span>
+      </div>
+      <p className="whitespace-pre-wrap font-serif text-sm leading-relaxed text-neutral-700">
+        {parts ? (
+          <>
+            {parts.before}
+            <mark
+              data-source-highlight
+              className="rounded bg-amber-200 px-0.5 text-neutral-900"
+            >
+              {parts.match}
+            </mark>
+            {parts.after}
+          </>
+        ) : (
+          // Quote not locatable inside the section text: still show it, unmarked.
+          <span data-source-highlight>{source.quote}</span>
+        )}
+      </p>
+    </div>
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -246,6 +351,26 @@ export default function PaperViewer({
 
   const [activeId, setActiveId] = useState('abstract');
   const [pinnedIndex, setPinnedIndex] = useState<number | null>(null);
+  const [selected, setSelected] = useState<SourceRef | null>(null);
+
+  const selectSource = useCallback((ref: SourceRef) => {
+    setSelected(ref);
+    if (ref.section_index !== null) scrollToId(sectionAnchor(ref.section_index));
+  }, []);
+  const clearSource = useCallback(() => setSelected(null), []);
+  const isSelected = (ref?: SourceRef | null) =>
+    !!ref &&
+    selected !== null &&
+    ref.quote === selected.quote &&
+    ref.page_number === selected.page_number;
+
+  // Bring the highlighted sentence into view once the panel has rendered.
+  useEffect(() => {
+    if (!selected) return;
+    document
+      .querySelector('[data-source-highlight]')
+      ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [selected]);
 
   /* ---- Table of contents model ------------------------------------------ */
 
@@ -436,6 +561,13 @@ export default function PaperViewer({
                   <p className="max-w-3xl leading-relaxed text-neutral-800">
                     {methodology.problem_formulation}
                   </p>
+                  <div className="mt-3">
+                    <SourceChip
+                      source={methodology.problem_source}
+                      active={isSelected(methodology.problem_source)}
+                      onSelect={selectSource}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -446,6 +578,13 @@ export default function PaperViewer({
                 <pre className="overflow-x-auto rounded-lg border border-neutral-200/80 bg-white p-4 font-mono text-sm leading-relaxed text-neutral-900">
                   <code>{methodology.core_equation_or_rule}</code>
                 </pre>
+                <div className="mt-2">
+                  <SourceChip
+                    source={methodology.equation_source}
+                    active={isSelected(methodology.equation_source)}
+                    onSelect={selectSource}
+                  />
+                </div>
               </div>
 
               <div id="assumptions" className="scroll-mt-32">
@@ -459,7 +598,14 @@ export default function PaperViewer({
                 {methodology.assumptions.length > 0 ? (
                   <ul className="max-w-3xl list-disc space-y-2 pl-5 leading-relaxed text-neutral-700 marker:text-neutral-500">
                     {methodology.assumptions.map((assumption, i) => (
-                      <li key={i}>{assumption}</li>
+                      <li key={i}>
+                        {assumption}{' '}
+                        <SourceChip
+                          source={methodology.assumption_sources?.[i]}
+                          active={isSelected(methodology.assumption_sources?.[i])}
+                          onSelect={selectSource}
+                        />
+                      </li>
                     ))}
                   </ul>
                 ) : (
@@ -498,7 +644,7 @@ export default function PaperViewer({
                       <p className="mt-2 max-w-3xl leading-relaxed text-neutral-700">
                         {section.summary}
                       </p>
-                      <div className="mt-4">
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
                         <CitationBadge
                           section={section}
                           index={i}
@@ -506,7 +652,20 @@ export default function PaperViewer({
                           onTogglePin={togglePin}
                           sourceUrl={sourceUrl}
                         />
+                        <SourceChip
+                          source={section.source}
+                          active={isSelected(section.source)}
+                          onSelect={selectSource}
+                        />
                       </div>
+                      {selected && selected.section_index === i && (
+                        <SourceTextPanel
+                          section={section}
+                          source={selected}
+                          sourceUrl={sourceUrl}
+                          onClear={clearSource}
+                        />
+                      )}
                     </article>
                   ))}
                 </div>
@@ -522,6 +681,26 @@ export default function PaperViewer({
                 <span className="text-neutral-800">{simulation.title}.</span>{' '}
                 {simulation.description}
               </p>
+
+              {simulation.parameters.some((p) => p.source) && (
+                <ul
+                  aria-label="Parameter sources"
+                  className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-neutral-600"
+                >
+                  {simulation.parameters
+                    .filter((p) => p.source)
+                    .map((p) => (
+                      <li key={p.name} className="flex items-center gap-2">
+                        <span>{p.label}</span>
+                        <SourceChip
+                          source={p.source}
+                          active={isSelected(p.source)}
+                          onSelect={selectSource}
+                        />
+                      </li>
+                    ))}
+                </ul>
+              )}
 
               <div
                 id="interactive-simulation"

@@ -47,7 +47,9 @@ from app.schemas import (
     PaperData as PaperResponse,
     Section,
     SimulationParameter,
+    SourceRef,
 )
+from app.services.source_verifier import SourceIndex
 
 try:  # optional convenience; main.py may already load the environment
     from dotenv import load_dotenv
@@ -108,6 +110,11 @@ class _DraftMethodology(BaseModel):
     problem_formulation: str = ""
     core_equation_or_rule: str = ""
     assumptions: List[str] = Field(default_factory=list)
+    # Candidate verbatim quotes from the paper. They are only search strings:
+    # source_verifier decides whether they exist in the PDF text.
+    problem_quote: str = ""
+    equation_quote: str = ""
+    assumption_quotes: List[str] = Field(default_factory=list)
 
 
 class _DraftParam(BaseModel):
@@ -117,6 +124,7 @@ class _DraftParam(BaseModel):
     max: float
     default: float
     step: float
+    quote: str = ""
 
 
 class _DraftConfig(BaseModel):
@@ -160,6 +168,9 @@ _LLM_SCHEMA: Dict[str, Any] = _obj(
                 "problem_formulation": _STR,
                 "core_equation_or_rule": _STR,
                 "assumptions": _arr(_STR),
+                "problem_quote": _STR,
+                "equation_quote": _STR,
+                "assumption_quotes": _arr(_STR),
             }
         ),
         "interactive_config": _obj(
@@ -175,6 +186,7 @@ _LLM_SCHEMA: Dict[str, Any] = _obj(
                             "max": _NUM,
                             "default": _NUM,
                             "step": _NUM,
+                            "quote": _STR,
                         }
                     )
                 ),
@@ -225,6 +237,11 @@ decision rule, written compactly in plain text/Unicode (e.g. "w <- w - a * grad 
 drive the paper's method (e.g. learning rate, noise level, regularisation). \
 name is snake_case. min < max, default within [min, max], step > 0 and much \
 smaller than (max - min). Labels may include symbols, e.g. "Learning Rate (α)".
+- Quotes: "problem_quote", "equation_quote", each of "assumption_quotes" \
+(one per assumption, same order) and each parameter's "quote" must be a \
+sentence or phrase copied WORD FOR WORD from the paper text that supports \
+that item. If you cannot copy one exactly, use an empty string; never \
+paraphrase a quote.
 - Respond with JSON only, matching the provided schema.
 """
 
@@ -399,6 +416,38 @@ def _find_section(parsed: Dict[str, Any], *names: str) -> Optional[Dict[str, Any
     return None
 
 
+_WORD = re.compile(r"[a-z]{4,}")
+
+
+def _keywords(text: str) -> set:
+    return set(_WORD.findall((text or "").lower()))
+
+
+def _best_sentence(
+    parsed: Dict[str, Any],
+    query: str,
+    min_score: int = 2,
+    only_section: Optional[int] = None,
+) -> Tuple[str, Optional[int]]:
+    """Parser sentence sharing the most keywords with `query` (and its section index)."""
+    q = _keywords(query)
+    best, best_idx, best_score = "", None, 0
+    for idx, sec in enumerate(parsed.get("sections") or []):
+        if only_section is not None and idx != only_section:
+            continue
+        for sent in _sentences(sec.get("grounded_text") or ""):
+            if not 20 <= len(sent) <= 400:
+                continue
+            score = len(q & _keywords(sent))
+            if score > best_score:
+                best, best_idx, best_score = sent, idx, score
+    return (best, best_idx) if best_score >= min_score else ("", None)
+
+
+def _clean_quote(text: str) -> str:
+    return (text or "").strip().rstrip("…").strip()
+
+
 # --------------------------------------------------------------------------- #
 # Mock draft (high-fidelity fallback built from the parsed text)
 # --------------------------------------------------------------------------- #
@@ -462,10 +511,17 @@ def _mock_draft(parsed: Dict[str, Any]) -> _Draft:
     else:
         formulation = "Problem formulation could not be identified automatically."
 
-    equation = _guess_equation(method_text) or _guess_equation(all_text) or _DEFAULT_RULE
-    assumptions = _guess_assumptions(method_text) or _guess_assumptions(all_text) or [
+    guessed_eq = _guess_equation(method_text) or _guess_equation(all_text)
+    equation = guessed_eq or _DEFAULT_RULE
+    guessed_assumptions = _guess_assumptions(method_text) or _guess_assumptions(all_text)
+    assumptions = guessed_assumptions or [
         "Objective is differentiable and gradients are available (possibly noisy).",
         "Step size is constant across iterations.",
+    ]
+    formulation_sents = _sentences(formulation) if (method_text or intro_sec) else []
+    params = [
+        p.model_copy(update={"quote": _best_sentence(parsed, p.label)[0]})
+        for p in _default_parameters()
     ]
 
     return _Draft(
@@ -477,11 +533,15 @@ def _mock_draft(parsed: Dict[str, Any]) -> _Draft:
             problem_formulation=formulation,
             core_equation_or_rule=equation,
             assumptions=assumptions,
+            # Only text that really came from the paper gets a candidate quote.
+            problem_quote=_clean_quote(formulation_sents[0]) if formulation_sents else "",
+            equation_quote=guessed_eq,
+            assumption_quotes=[_clean_quote(a) for a in guessed_assumptions],
         ),
         interactive_config=_DraftConfig(
             title="Learning Rate & Loss Exploration",
             description="Adjust learning rate and noise to observe parameter convergence.",
-            parameters=_default_parameters(),
+            parameters=params,
         ),
     )
 
@@ -490,7 +550,9 @@ def _mock_draft(parsed: Dict[str, Any]) -> _Draft:
 # Assembly: draft -> strict PaperResponse
 # --------------------------------------------------------------------------- #
 
-def _sanitize_parameters(params: List[_DraftParam]) -> List[SimulationParameter]:
+def _sanitize_parameters(
+    params: List[_DraftParam], index: Optional[SourceIndex] = None
+) -> List[SimulationParameter]:
     out: List[SimulationParameter] = []
     seen: set = set()
     for i, p in enumerate(params):
@@ -522,6 +584,7 @@ def _sanitize_parameters(params: List[_DraftParam]) -> List[SimulationParameter]
                     max=hi,
                     default=default,
                     step=step,
+                    source=index.locate(p.quote) if (index and p.quote) else None,
                 )
             )
         except ValidationError as exc:
@@ -539,18 +602,32 @@ def _assemble(parsed: Dict[str, Any], paper_id: str, draft: _Draft) -> PaperResp
             mock = _mock_draft(parsed)
         return mock
 
+    index = SourceIndex(parsed)
+
+    def section_source(idx: int, summary: str) -> Optional[SourceRef]:
+        sent, _ = _best_sentence(parsed, summary, only_section=idx)
+        if not sent:  # no keyword overlap: cite the section's opening sentence
+            first = [
+                x for x in _sentences(parsed["sections"][idx]["grounded_text"])
+                if len(x) >= 20
+            ]
+            sent = first[0] if first else ""
+        return index.locate(sent, idx) if sent else None
+
     summaries = {
         s.section_index: s.summary.strip() for s in draft.sections if s.summary.strip()
     }
     sections: List[Section] = []
     for idx, sec in enumerate(parsed.get("sections") or []):
         text = sec["grounded_text"]
+        summary = summaries.get(idx) or _extractive_summary(text)
         sections.append(
             Section(
                 section_name=sec["section_name"],
-                summary=summaries.get(idx) or _extractive_summary(text),
+                summary=summary,
                 grounded_text=text,  # always verbatim from the PDF
                 page_number=max(1, int(sec["page_number"])),
+                source=section_source(idx, summary),
             )
         )
 
@@ -566,18 +643,37 @@ def _assemble(parsed: Dict[str, Any], paper_id: str, draft: _Draft) -> PaperResp
     abstract = draft.abstract.strip() or fallback().abstract
 
     m = draft.methodology
+    problem = m.problem_formulation.strip()
+    problem_quote = m.problem_quote if problem else fallback().methodology.problem_quote
+    equation = m.core_equation_or_rule.strip()
+    equation_quote = m.equation_quote if equation else fallback().methodology.equation_quote
+    pairs = [
+        (a.strip(), m.assumption_quotes[i] if i < len(m.assumption_quotes) else "")
+        for i, a in enumerate(m.assumptions)
+        if a.strip()
+    ]
+    if not pairs:
+        fb = fallback().methodology
+        pairs = [
+            (a, fb.assumption_quotes[i] if i < len(fb.assumption_quotes) else "")
+            for i, a in enumerate(fb.assumptions)
+        ]
+
+    def locate(quote: str) -> Optional[SourceRef]:
+        return index.locate(quote) if (quote or "").strip() else None
+
     methodology = Methodology(
-        problem_formulation=m.problem_formulation.strip()
-        or fallback().methodology.problem_formulation,
-        core_equation_or_rule=m.core_equation_or_rule.strip()
-        or fallback().methodology.core_equation_or_rule,
-        assumptions=[a.strip() for a in m.assumptions if a.strip()]
-        or fallback().methodology.assumptions,
+        problem_formulation=problem or fallback().methodology.problem_formulation,
+        core_equation_or_rule=equation or fallback().methodology.core_equation_or_rule,
+        assumptions=[a for a, _ in pairs],
+        problem_source=locate(problem_quote),
+        equation_source=locate(equation_quote),
+        assumption_sources=[locate(q) for _, q in pairs],
     )
 
     cfg = draft.interactive_config
-    params = _sanitize_parameters(cfg.parameters) or _sanitize_parameters(
-        _default_parameters()
+    params = _sanitize_parameters(cfg.parameters, index) or _sanitize_parameters(
+        fallback().interactive_config.parameters, index
     )
     interactive = InteractiveConfig(
         simulation_type="parameter_sweep",

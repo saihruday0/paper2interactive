@@ -64,13 +64,17 @@ paper2interactive/
       "section_name": "string",
       "summary": "string",
       "grounded_text": "string",
-      "page_number": 1
+      "page_number": 1,
+      "source": { "page_number": 1, "quote": "string", "section_index": 0, "verified": true }
     }
   ],
   "methodology": {
     "problem_formulation": "string",
     "core_equation_or_rule": "string",
-    "assumptions": ["string"]
+    "assumptions": ["string"],
+    "problem_source": "SourceRef | null",
+    "equation_source": "SourceRef | null",
+    "assumption_sources": ["SourceRef | null  (same length as assumptions)"]
   },
   "interactive_config": {
     "simulation_type": "parameter_sweep",
@@ -83,9 +87,17 @@ paper2interactive/
         "min": 0.001,
         "max": 1.0,
         "default": 0.05,
-        "step": 0.01
+        "step": 0.01,
+        "source": "SourceRef | null"
       }
     ]
   }
 }
+```
+
+**`SourceRef` (traceability).** Every `source` field is optional/nullable. `quote` and `page_number` always come from the PDF parser's text, never from the LLM: the LLM only proposes a candidate quote, and `services/source_verifier.py` searches the page text for it (ignoring case, whitespace runs, ligatures, curly quotes and end-of-line hyphenation). A match gives `verified: true` with the parser's own wording, the page it was found on, and the `section_index` whose text contains it. No match gives `verified: false`, with the candidate quote and the hinted section's page; the UI shows these as "Unverified source" and offers no highlight.
+
+```json
+{ "page_number": 3, "quote": "We assume the loss is convex and quadratic.", "section_index": 2, "verified": true }
+```
 

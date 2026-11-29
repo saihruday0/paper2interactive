@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { DEMO_PAPER } from "@/lib/demoPaper";
@@ -61,5 +61,94 @@ describe("PaperViewer", () => {
       </PaperViewer>,
     );
     expect(screen.getByText("sim-child").closest("#interactive-simulation")).not.toBeNull();
+  });
+
+  describe("source traceability", () => {
+    it("highlights the exact source sentence in the section when a source chip is clicked", () => {
+      render(<PaperViewer paper={DEMO_PAPER} />);
+      expect(screen.queryByTestId("source-text")).toBeNull();
+
+      const section = document.getElementById("section-2")!;
+      const chip = within(section).getByRole("button", { name: "Locate source (p. 4)" });
+      fireEvent.click(chip);
+
+      const panel = screen.getByTestId("source-text");
+      expect(panel).toHaveTextContent("Source text · page 4");
+      const mark = panel.querySelector("mark");
+      expect(mark).toHaveTextContent("Convergence therefore requires 0 < α < 2/λ_max");
+      // The panel sits inside the cited section, and the chip reports its state.
+      expect(panel.closest("#section-2")).not.toBeNull();
+      expect(chip).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("moves the highlight when another source is picked and clears on request", () => {
+      render(<PaperViewer paper={DEMO_PAPER} />);
+      fireEvent.click(
+        within(document.getElementById("section-2")!).getByRole("button", {
+          name: "Locate source (p. 4)",
+        }),
+      );
+      fireEvent.click(
+        within(document.getElementById("section-1")!).getByRole("button", {
+          name: "Locate source (p. 2)",
+        }),
+      );
+
+      expect(screen.getAllByTestId("source-text")).toHaveLength(1);
+      expect(screen.getByTestId("source-text").closest("#section-1")).not.toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Clear highlight" }));
+      expect(screen.queryByTestId("source-text")).toBeNull();
+    });
+
+    it("links methodology claims to their sources", () => {
+      render(<PaperViewer paper={DEMO_PAPER} />);
+      // The equation's chip is the first p. 4 chip on the page (methodology precedes
+      // the sections); its source sentence lives in the Convergence Analysis section.
+      fireEvent.click(screen.getAllByRole("button", { name: "Locate source (p. 4)" })[0]);
+      expect(screen.getByTestId("source-text").closest("#section-2")).not.toBeNull();
+      expect(screen.getByTestId("source-text").querySelector("mark")).toHaveTextContent(
+        /error contracts by a factor/,
+      );
+    });
+
+    it("shows an unverified source as a flagged label that cannot be clicked", () => {
+      render(<PaperViewer paper={DEMO_PAPER} />);
+      const flagged = screen.getByText("Unverified source");
+      expect(flagged.tagName).toBe("SPAN");
+      fireEvent.click(flagged);
+      expect(screen.queryByTestId("source-text")).toBeNull();
+    });
+
+    it("renders papers without any sources (older data) without chips", () => {
+      const bare = {
+        ...DEMO_PAPER,
+        sections: DEMO_PAPER.sections.map((s) => ({ ...s, source: undefined })),
+        methodology: {
+          ...DEMO_PAPER.methodology,
+          problem_source: undefined,
+          equation_source: undefined,
+          assumption_sources: undefined,
+        },
+        interactive_config: {
+          ...DEMO_PAPER.interactive_config,
+          parameters: DEMO_PAPER.interactive_config.parameters.map((p) => ({
+            ...p,
+            source: undefined,
+          })),
+        },
+      };
+      render(<PaperViewer paper={bare} />);
+      expect(screen.queryByRole("button", { name: /Locate source/ })).toBeNull();
+      expect(screen.queryByText("Unverified source")).toBeNull();
+    });
+
+    it("has demo sources whose quotes really occur in the cited section text", () => {
+      for (const s of DEMO_PAPER.sections) {
+        const src = s.source!;
+        expect(src.page_number).toBe(s.page_number);
+        expect(s.grounded_text.replace(/\s+/g, " ")).toContain(src.quote);
+      }
+    });
   });
 });

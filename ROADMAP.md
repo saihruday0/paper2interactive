@@ -45,7 +45,7 @@ Upload several papers at once and browse everything processed so far.
 - Backend, component and e2e tests cover multi-upload, partial failure, listing and delete.
 
 ## 4. Source traceability
-**Status:** todo
+**Status:** done
 
 Every visual, chart and claim links back to the exact source sentence and page.
 

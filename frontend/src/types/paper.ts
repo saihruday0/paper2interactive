@@ -4,18 +4,35 @@
  * to match the JSON returned by the FastAPI endpoints exactly.
  */
 
+/** Mirrors schemas.SourceRef. `quote` and `page_number` come from the PDF parser. */
+export interface SourceRef {
+  /** 1-indexed page the quote was found on (a best guess when not verified). */
+  page_number: number;
+  /** Verbatim sentence span from the parser's text (whitespace collapsed). */
+  quote: string;
+  /** Index into `PaperResponse.sections` whose text contains the quote, if known. */
+  section_index: number | null;
+  /** False when the quote could not be matched verbatim in the PDF text. */
+  verified: boolean;
+}
+
 export interface PaperSection {
   section_name: string;
   summary: string;
   grounded_text: string;
   /** 1-indexed page of the source PDF this section is grounded in. */
   page_number: number;
+  source?: SourceRef | null;
 }
 
 export interface Methodology {
   problem_formulation: string;
   core_equation_or_rule: string;
   assumptions: string[];
+  problem_source?: SourceRef | null;
+  equation_source?: SourceRef | null;
+  /** Parallel to `assumptions`; null where no source was found. */
+  assumption_sources?: (SourceRef | null)[];
 }
 
 export interface SimulationParameter {
@@ -25,6 +42,7 @@ export interface SimulationParameter {
   max: number;
   default: number;
   step: number;
+  source?: SourceRef | null;
 }
 
 export interface InteractiveConfig {
