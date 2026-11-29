@@ -10,6 +10,7 @@ import type { PaperProgress, PaperResponse } from '@/types/paper';
 import ProcessingProgress from '@/components/ProcessingProgress';
 import PaperViewer from '@/components/PaperViewer';
 import InteractiveDemo from '@/components/InteractiveDemo';
+import SimilarPapers from '@/components/SimilarPapers';
 import { PostReadingSection, PreQuizBanner } from '@/components/UnderstandingSteps';
 
 type LoadState =
@@ -197,6 +198,11 @@ function PaperContent() {
             />
           </PaperViewer>
           {id !== DEMO_PAPER_ID && <PostReadingSection paperId={state.paper.paper_id} />}
+          {id !== DEMO_PAPER_ID && (
+            <div className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
+              <SimilarPapers paperId={state.paper.paper_id} />
+            </div>
+          )}
         </>
       )}
     </>

@@ -9,6 +9,7 @@ import type {
   QuizAttemptOut,
   QuizOut,
   QuizPhase,
+  SimilarPapersOut,
 } from "@/types/paper";
 import { DEMO_PAPER, DEMO_PAPER_ID } from "@/lib/demoPaper";
 
@@ -211,4 +212,9 @@ export function getAnalytics(paperId: string): Promise<AnalyticsOut> {
 export function getComparison(ids: string[]): Promise<ComparisonOut> {
   const query = ids.map(encodeURIComponent).join(",");
   return request<ComparisonOut>(`${API_BASE_URL}/compare?ids=${query}`, getJson);
+}
+
+/** Similar papers from Semantic Scholar (server-side, cached). GET /paper/{id}/similar */
+export function getSimilarPapers(paperId: string): Promise<SimilarPapersOut> {
+  return request<SimilarPapersOut>(paperUrl(paperId, "/similar"), getJson);
 }

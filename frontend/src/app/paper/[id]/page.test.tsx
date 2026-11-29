@@ -14,6 +14,7 @@ vi.mock("@/components/PaperViewer", () => ({
   default: () => <div>reader shown</div>,
 }));
 vi.mock("@/components/InteractiveDemo", () => ({ default: () => null }));
+vi.mock("@/components/SimilarPapers", () => ({ default: () => <div>similar papers</div> }));
 vi.mock("@/components/UnderstandingSteps", () => ({
   PreQuizBanner: () => <div>pre quiz offer</div>,
   PostReadingSection: () => <div>post reading</div>,

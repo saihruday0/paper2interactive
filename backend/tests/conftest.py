@@ -17,6 +17,23 @@ def mock_llm_env(monkeypatch, tmp_path):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))
 
 
+class NetworkBlocked(BaseException):
+    """Not an Exception subclass, so no `except Exception` can swallow it."""
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Tests must never reach the network; a test that needs HTTP patches it itself."""
+    import urllib.request
+
+    def blocked(*args, **kwargs):
+        raise NetworkBlocked(f"network access attempted in a test: {args[:1]}")
+
+    monkeypatch.setattr(urllib.request, "urlopen", blocked)
+    monkeypatch.delenv("SEMANTIC_SCHOLAR_API_KEY", raising=False)
+    monkeypatch.delenv("S2_ENABLED", raising=False)
+
+
 @pytest.fixture
 def client():
     return TestClient(app)

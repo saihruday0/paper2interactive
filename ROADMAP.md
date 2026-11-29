@@ -94,7 +94,7 @@ Side-by-side comparison of two or more papers.
 - Tests cover the API shape, the cache, and the UI for 2 and 3 papers.
 
 ## 8. Similar paper suggestions
-**Status:** todo
+**Status:** done
 
 Suggest related papers using the free Semantic Scholar recommendations API.
 

@@ -28,6 +28,8 @@ export default defineConfig({
         GEMINI_API_KEY: "",
         OPENAI_API_KEY: "",
         LLM_PROVIDER: "",
+        // Never call Semantic Scholar from e2e runs.
+        S2_ENABLED: "0",
         // Throwaway database so e2e runs never touch real data.
         DATABASE_PATH: path.join(os.tmpdir(), `p2i-e2e-${process.pid}.db`),
       },

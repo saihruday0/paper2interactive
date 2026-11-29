@@ -283,5 +283,24 @@ class ComparisonOut(BaseModel):
     papers: List[ComparisonPaper]
 
 
+# --- Similar papers (feature 8) ------------------------------------------------ #
+
+SimilarStatus = Literal["ok", "unmatched", "unavailable"]
+
+
+class SimilarPaper(BaseModel):
+    title: str
+    authors: List[str] = Field(default_factory=list)
+    year: Optional[int] = None
+    url: str
+
+
+class SimilarPapersOut(BaseModel):
+    paper_id: str
+    status: SimilarStatus
+    message: str = ""  # short explanation for the reader when status != ok
+    papers: List[SimilarPaper] = Field(default_factory=list)
+
+
 # Alias for backwards and spec compatibility
 PaperResponse = PaperData

@@ -68,6 +68,9 @@ def mount_routers() -> None:
     if importlib.util.find_spec("app.routers.compare") is not None:
         compare = importlib.import_module("app.routers.compare")
         app.include_router(compare.router, prefix="/api/compare", tags=["compare"])
+    if importlib.util.find_spec("app.routers.similar") is not None:
+        similar = importlib.import_module("app.routers.similar")
+        app.include_router(similar.router, prefix="/api/paper", tags=["similar"])
 
 
 mount_routers()

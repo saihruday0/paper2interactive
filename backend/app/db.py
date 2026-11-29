@@ -44,6 +44,12 @@ CREATE TABLE IF NOT EXISTS paper_facets (
     facets_json TEXT NOT NULL,
     source      TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS similar_papers (
+    paper_id   TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
+    status     TEXT NOT NULL,
+    items_json TEXT NOT NULL,
+    fetched_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS quizzes (
     paper_id  TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
     bank_json TEXT NOT NULL,
@@ -343,4 +349,29 @@ def save_facets(paper_id: str, facets: Dict[str, Any], source: str) -> None:
         c.execute(
             "INSERT OR IGNORE INTO paper_facets (paper_id, facets_json, source) VALUES (?, ?, ?)",
             (paper_id, json.dumps(facets), source),
+        )
+
+
+# --- similar papers (feature 8) ---------------------------------------------- #
+
+def get_similar(paper_id: str) -> Optional[Dict[str, Any]]:
+    """Cached lookup {status, items, fetched_at}, or None."""
+    with connect() as c:
+        row = c.execute(
+            "SELECT status, items_json, fetched_at FROM similar_papers WHERE paper_id = ?",
+            (paper_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    return {"status": row["status"], "items": json.loads(row["items_json"]),
+            "fetched_at": row["fetched_at"]}
+
+
+def save_similar(paper_id: str, status: str, items: List[Dict[str, Any]], fetched_at: float) -> None:
+    """Insert or replace (cache entries expire and are refreshed)."""
+    with connect() as c:
+        c.execute(
+            "INSERT OR REPLACE INTO similar_papers (paper_id, status, items_json, fetched_at) "
+            "VALUES (?, ?, ?, ?)",
+            (paper_id, status, json.dumps(items), fetched_at),
         )

@@ -7,6 +7,7 @@ import {
   getAnalytics,
   getComparison,
   getQuiz,
+  getSimilarPapers,
   submitQuiz,
   getPaper,
   getPaperStatus,
@@ -199,5 +200,13 @@ describe("getComparison", () => {
       status: 422,
       message: "Select between 2 and 4 papers to compare.",
     });
+  });
+});
+
+describe("getSimilarPapers", () => {
+  it("requests /paper/{id}/similar", async () => {
+    const fetchMock = mockFetch(async () => json({ status: "ok", papers: [] }));
+    await getSimilarPapers("abc");
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/paper\/abc\/similar$/);
   });
 });

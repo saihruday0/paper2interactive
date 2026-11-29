@@ -3,6 +3,21 @@ import { expect, test } from "@playwright/test";
 
 const FIXTURES = path.resolve(__dirname, "../../tests/fixtures");
 
+// E2E must never reach Semantic Scholar, even if a dev backend (without S2_ENABLED=0)
+// is reused: every reader page gets a stubbed "unavailable" answer unless a test overrides it.
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/paper/*/similar", (route) =>
+    route.fulfill({
+      json: {
+        paper_id: "x",
+        status: "unavailable",
+        message: "Similar papers are unavailable right now. Try again later.",
+        papers: [],
+      },
+    }),
+  );
+});
+
 test("upload a paper -> reader page loads with sections and simulation", async ({ page }) => {
   await page.goto("/");
   await page
@@ -212,4 +227,38 @@ test("compare: select papers in the library and see aligned facets with sources"
   await expect(page.getByRole("columnheader")).toHaveCount(4);
   await page.getByRole("button", { name: "Show quote" }).first().click();
   await expect(page.locator("blockquote").first()).toBeVisible();
+});
+
+test("similar papers: suggestions render, and an outage leaves the reader untouched", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "long_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+
+  // Outage (the default stub): short message, reader fully usable.
+  const similar = page.getByRole("region", { name: "Similar papers" });
+  await expect(similar.getByText(/unavailable right now/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Learning Rate Dynamics in Gradient Descent" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Learning Rate (α)")).toBeVisible();
+
+  // Suggestions available.
+  await page.route("**/api/paper/*/similar", (route) =>
+    route.fulfill({
+      json: {
+        paper_id: "x",
+        status: "ok",
+        message: "",
+        papers: [
+          { title: "Adaptive Step Sizes", authors: ["Ada", "Bo"], year: 2021, url: "https://www.semanticscholar.org/paper/r1" },
+        ],
+      },
+    }),
+  );
+  await page.reload();
+  const link = page.getByRole("region", { name: "Similar papers" }).getByRole("link", { name: "Adaptive Step Sizes" });
+  await expect(link).toHaveAttribute("href", "https://www.semanticscholar.org/paper/r1");
+  await expect(link).toHaveAttribute("target", "_blank");
 });

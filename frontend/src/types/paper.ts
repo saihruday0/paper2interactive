@@ -243,3 +243,20 @@ export interface ComparisonPaper {
 export interface ComparisonOut {
   papers: ComparisonPaper[];
 }
+
+/* ----------------------------- Similar papers ------------------------------ */
+
+export interface SimilarPaper {
+  title: string;
+  authors: string[];
+  year: number | null;
+  url: string;
+}
+
+export interface SimilarPapersOut {
+  paper_id: string;
+  status: "ok" | "unmatched" | "unavailable";
+  /** Short explanation shown when status is not "ok". */
+  message: string;
+  papers: SimilarPaper[];
+}
