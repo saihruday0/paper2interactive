@@ -216,3 +216,30 @@ export interface AnalyticsOut {
   explain_attempts: number;
   concepts: ConceptAnalytics[];
 }
+
+/* ------------------------------ Compare papers ------------------------------ */
+
+export interface Facet {
+  statement: string;
+  source: SourceRef;
+}
+
+/** null means "not stated in paper". */
+export interface PaperFacets {
+  problem: Facet | null;
+  method: Facet | null;
+  results: Facet | null;
+  limitations: Facet | null;
+}
+
+export interface ComparisonPaper {
+  paper_id: string;
+  title: string;
+  authors: string[];
+  facets: PaperFacets;
+  source: "llm" | "mock";
+}
+
+export interface ComparisonOut {
+  papers: ComparisonPaper[];
+}

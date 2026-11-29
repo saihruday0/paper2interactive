@@ -81,7 +81,7 @@ Measure comprehension: a short quiz before and after reading, "explain it back" 
 - Tests cover quiz generation validation, grading, persistence and the dashboard's rendering from stored results.
 
 ## 7. Compare papers
-**Status:** todo
+**Status:** done
 **Depends on:** 3
 
 Side-by-side comparison of two or more papers.

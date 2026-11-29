@@ -110,4 +110,44 @@ describe("PaperLibrary", () => {
     );
     expect(screen.getAllByTestId("library-row")).toHaveLength(1);
   });
+
+  describe("compare selection", () => {
+    const three = () => [
+      paper({ paper_id: "a1", title: "Alpha" }),
+      paper({ paper_id: "b2", title: "Beta" }),
+      paper({ paper_id: "c3", title: "Gamma", status: "processing", sections_done: 1 }),
+    ];
+
+    it("needs two selected papers and links to the comparison page", async () => {
+      listPapers.mockResolvedValue(three());
+      render(<PaperLibrary />);
+      await screen.findAllByTestId("library-row");
+
+      expect(screen.getByRole("link", { name: "Compare (0)" })).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(screen.getByLabelText("Select Alpha for comparison"));
+      expect(screen.getByRole("link", { name: "Compare (1)" })).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(screen.getByLabelText("Select Beta for comparison"));
+      const go = screen.getByRole("link", { name: "Compare (2)" });
+      expect(go).toHaveAttribute("href", "/compare?ids=a1,b2");
+      expect(go).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("does not allow selecting a paper that is still processing", async () => {
+      listPapers.mockResolvedValue(three());
+      render(<PaperLibrary />);
+      await screen.findAllByTestId("library-row");
+      expect(screen.getByLabelText("Select Gamma for comparison")).toBeDisabled();
+    });
+
+    it("caps the selection at four papers", async () => {
+      listPapers.mockResolvedValue(
+        ["a", "b", "c", "d", "e"].map((x) => paper({ paper_id: x, title: `P-${x}` })),
+      );
+      render(<PaperLibrary />);
+      await screen.findAllByTestId("library-row");
+      for (const x of ["a", "b", "c", "d"]) fireEvent.click(screen.getByLabelText(`Select P-${x} for comparison`));
+      expect(screen.getByLabelText("Select P-e for comparison")).toBeDisabled();
+      expect(screen.getByRole("link", { name: "Compare (4)" })).toBeInTheDocument();
+    });
+  });
 });

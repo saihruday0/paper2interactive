@@ -39,6 +39,11 @@ CREATE TABLE IF NOT EXISTS sections (
     error    TEXT,
     PRIMARY KEY (paper_id, idx)
 );
+CREATE TABLE IF NOT EXISTS paper_facets (
+    paper_id    TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
+    facets_json TEXT NOT NULL,
+    source      TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS quizzes (
     paper_id  TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
     bank_json TEXT NOT NULL,
@@ -320,3 +325,22 @@ def list_explanations(paper_id: str) -> List[Dict[str, Any]]:
             (paper_id,),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+# --- compare papers (feature 7) ---------------------------------------------- #
+
+def get_facets(paper_id: str) -> Optional[tuple[Dict[str, Any], str]]:
+    with connect() as c:
+        row = c.execute(
+            "SELECT facets_json, source FROM paper_facets WHERE paper_id = ?", (paper_id,)
+        ).fetchone()
+    return (json.loads(row["facets_json"]), row["source"]) if row else None
+
+
+def save_facets(paper_id: str, facets: Dict[str, Any], source: str) -> None:
+    """First writer wins, so concurrent comparisons agree on one result."""
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO paper_facets (paper_id, facets_json, source) VALUES (?, ?, ?)",
+            (paper_id, json.dumps(facets), source),
+        )

@@ -179,3 +179,37 @@ test("pre quiz, post quiz and explain-it-back feed the understanding dashboard",
   await expect(page.getByTestId("change")).toContainText("percentage points");
   expect(await page.getByRole("row").count()).toBeGreaterThan(1);
 });
+
+test("compare: select papers in the library and see aligned facets with sources", async ({ page }) => {
+  await page.goto("/");
+  const long = path.join(FIXTURES, "long_paper.pdf");
+  await page.getByLabel("Choose a research paper PDF").setInputFiles([long, long, long]);
+  await expect(page.getByText("Uploads finished")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: "View library" }).click();
+
+  const rows = page.getByTestId("library-row");
+  const boxes = rows.getByRole("checkbox");
+  for (let i = 0; i < 3; i++) await expect(boxes.nth(i)).toBeEnabled({ timeout: 30_000 });
+
+  // One paper is not enough.
+  await boxes.nth(0).check();
+  await expect(page.getByRole("link", { name: "Compare (1)" })).toHaveAttribute("aria-disabled", "true");
+
+  // Two papers.
+  await boxes.nth(1).check();
+  await page.getByRole("link", { name: "Compare (2)" }).click();
+  await expect(page).toHaveURL(/\/compare\?ids=[0-9a-f]{32},[0-9a-f]{32}$/);
+  await expect(page.getByRole("columnheader")).toHaveCount(3);
+  for (const label of ["Problem", "Method", "Results", "Limitations"]) {
+    await expect(page.getByRole("rowheader", { name: label })).toBeVisible();
+  }
+  await expect(page.getByTestId("cell-results").first()).toContainText(/Source · p\. \d+/);
+
+  // Three papers.
+  await page.goBack();
+  await boxes.nth(2).check();
+  await page.getByRole("link", { name: "Compare (3)" }).click();
+  await expect(page.getByRole("columnheader")).toHaveCount(4);
+  await page.getByRole("button", { name: "Show quote" }).first().click();
+  await expect(page.locator("blockquote").first()).toBeVisible();
+});

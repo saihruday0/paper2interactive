@@ -65,6 +65,9 @@ def mount_routers() -> None:
     if importlib.util.find_spec("app.routers.analytics") is not None:
         analytics = importlib.import_module("app.routers.analytics")
         app.include_router(analytics.router, prefix="/api/paper", tags=["analytics"])
+    if importlib.util.find_spec("app.routers.compare") is not None:
+        compare = importlib.import_module("app.routers.compare")
+        app.include_router(compare.router, prefix="/api/compare", tags=["compare"])
 
 
 mount_routers()

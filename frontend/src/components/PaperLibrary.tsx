@@ -8,6 +8,7 @@ import { ApiError, deletePaper, listPapers } from "@/lib/api";
 import type { PaperSummary } from "@/types/paper";
 
 const POLL_MS = 2000;
+const MAX_COMPARE = 4;
 
 const STATUS_LABEL: Record<PaperSummary["status"], string> = {
   processing: "Processing",
@@ -28,6 +29,12 @@ export default function PaperLibrary() {
   const [confirming, setConfirming] = useState<PaperSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+
+  const toggle = (id: string) =>
+    setSelected((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_COMPARE ? [...prev, id] : prev,
+    );
 
   const refresh = useCallback(async () => {
     try {
@@ -76,6 +83,7 @@ export default function PaperLibrary() {
       await deletePaper(confirming.paper_id);
       const gone = confirming.paper_id;
       setPapers((prev) => prev?.filter((p) => p.paper_id !== gone) ?? prev);
+      setSelected((prev) => prev.filter((x) => x !== gone));
       setConfirming(null);
     } catch (err) {
       setDeleteError(err instanceof ApiError ? err.message : "Could not delete the paper.");
@@ -111,14 +119,47 @@ export default function PaperLibrary() {
         </p>
       )}
 
+      {papers && papers.some((p) => p.status === "complete") && (
+        <div className="mt-6 flex items-center justify-between gap-3 text-[11px] text-neutral-600">
+          <span>Select 2 to {MAX_COMPARE} ready papers to compare them side by side.</span>
+          {selected.length >= 2 ? (
+            <Link
+              href={`/compare?ids=${selected.map(encodeURIComponent).join(",")}`}
+              className="rounded-full bg-neutral-900 px-4 py-1.5 font-medium text-white hover:bg-black"
+            >
+              Compare ({selected.length})
+            </Link>
+          ) : (
+            <span
+              role="link"
+              aria-disabled="true"
+              className="rounded-full bg-neutral-200 px-4 py-1.5 font-medium text-neutral-500"
+            >
+              Compare ({selected.length})
+            </span>
+          )}
+        </div>
+      )}
+
       {papers && papers.length > 0 && (
-        <ul className="mt-6 space-y-3">
+        <ul className="mt-3 space-y-3">
           {papers.map((paper) => (
             <li
               key={paper.paper_id}
               data-testid="library-row"
               className="flex items-center gap-4 rounded-2xl border border-neutral-200 bg-white/80 p-4"
             >
+              <input
+                type="checkbox"
+                aria-label={`Select ${paper.title} for comparison`}
+                checked={selected.includes(paper.paper_id)}
+                disabled={
+                  paper.status !== "complete" ||
+                  (!selected.includes(paper.paper_id) && selected.length >= MAX_COMPARE)
+                }
+                onChange={() => toggle(paper.paper_id)}
+                className="shrink-0"
+              />
               <div className="min-w-0 flex-1">
                 {paper.status === "complete" ? (
                   <a

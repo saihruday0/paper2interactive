@@ -5,6 +5,7 @@ import {
   deletePaper,
   explainBack,
   getAnalytics,
+  getComparison,
   getQuiz,
   submitQuiz,
   getPaper,
@@ -184,5 +185,19 @@ describe("understanding analytics", () => {
 
     mockFetch(async () => json({ detail: "Paper is processing; wait until it is complete." }, 409));
     await expect(getAnalytics("abc")).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe("getComparison", () => {
+  it("joins the ids into one query and surfaces errors", async () => {
+    const fetchMock = mockFetch(async () => json({ papers: [] }));
+    await getComparison(["a", "b c"]);
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/compare\?ids=a,b%20c$/);
+
+    mockFetch(async () => json({ detail: "Select between 2 and 4 papers to compare." }, 422));
+    await expect(getComparison(["a"])).rejects.toMatchObject({
+      status: 422,
+      message: "Select between 2 and 4 papers to compare.",
+    });
   });
 });

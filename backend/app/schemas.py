@@ -253,5 +253,35 @@ class AnalyticsOut(BaseModel):
     concepts: List[ConceptAnalytics] = Field(default_factory=list)
 
 
+# --- Compare papers (feature 7) ----------------------------------------------- #
+
+class Facet(BaseModel):
+    """One comparable statement. Always carries the parser-backed source it came from."""
+
+    statement: str
+    source: SourceRef
+
+
+class PaperFacets(BaseModel):
+    """None means "not stated in paper"; nothing is ever invented to fill a gap."""
+
+    problem: Optional[Facet] = None
+    method: Optional[Facet] = None
+    results: Optional[Facet] = None
+    limitations: Optional[Facet] = None
+
+
+class ComparisonPaper(BaseModel):
+    paper_id: str
+    title: str
+    authors: List[str] = Field(default_factory=list)
+    facets: PaperFacets
+    source: Literal["llm", "mock"]
+
+
+class ComparisonOut(BaseModel):
+    papers: List[ComparisonPaper]
+
+
 # Alias for backwards and spec compatibility
 PaperResponse = PaperData

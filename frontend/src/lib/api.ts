@@ -1,5 +1,6 @@
 import type {
   AnalyticsOut,
+  ComparisonOut,
   ExplainGrade,
   ExplainPrompt,
   PaperProgress,
@@ -202,4 +203,12 @@ export function explainBack(
 
 export function getAnalytics(paperId: string): Promise<AnalyticsOut> {
   return request<AnalyticsOut>(paperUrl(paperId, "/analytics"), getJson);
+}
+
+/* ------------------------------ Compare papers ------------------------------ */
+
+/** 2-4 finished papers, aligned. GET {API_BASE_URL}/compare?ids=a,b */
+export function getComparison(ids: string[]): Promise<ComparisonOut> {
+  const query = ids.map(encodeURIComponent).join(",");
+  return request<ComparisonOut>(`${API_BASE_URL}/compare?ids=${query}`, getJson);
 }
