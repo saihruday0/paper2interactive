@@ -10,6 +10,7 @@ import type { PaperProgress, PaperResponse } from '@/types/paper';
 import ProcessingProgress from '@/components/ProcessingProgress';
 import PaperViewer from '@/components/PaperViewer';
 import InteractiveDemo from '@/components/InteractiveDemo';
+import { PostReadingSection, PreQuizBanner } from '@/components/UnderstandingSteps';
 
 type LoadState =
   | { status: 'loading' }
@@ -185,13 +186,18 @@ function PaperContent() {
       )}
 
       {state.status === 'ready' && (
-        <PaperViewer key={state.paper.paper_id} paper={state.paper}>
-          <InteractiveDemo
-            key={state.paper.paper_id}
-            config={state.paper.interactive_config}
-            sectionCount={state.paper.sections.length}
-          />
-        </PaperViewer>
+        <>
+          {/* The bundled demo has no stored quiz, so analytics need an uploaded paper. */}
+          {id !== DEMO_PAPER_ID && <PreQuizBanner paperId={state.paper.paper_id} />}
+          <PaperViewer key={state.paper.paper_id} paper={state.paper}>
+            <InteractiveDemo
+              key={state.paper.paper_id}
+              config={state.paper.interactive_config}
+              sectionCount={state.paper.sections.length}
+            />
+          </PaperViewer>
+          {id !== DEMO_PAPER_ID && <PostReadingSection paperId={state.paper.paper_id} />}
+        </>
       )}
     </>
   );

@@ -39,6 +39,29 @@ CREATE TABLE IF NOT EXISTS sections (
     error    TEXT,
     PRIMARY KEY (paper_id, idx)
 );
+CREATE TABLE IF NOT EXISTS quizzes (
+    paper_id  TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
+    bank_json TEXT NOT NULL,
+    source    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    paper_id   TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+    phase      TEXT NOT NULL,
+    score      REAL NOT NULL,
+    result_json TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS explanations (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    paper_id   TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+    prompt_id  TEXT NOT NULL,
+    concept    TEXT NOT NULL,
+    answer     TEXT NOT NULL,
+    score      REAL NOT NULL,
+    grade_json TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
 """
 
 
@@ -229,3 +252,71 @@ def get_progress(paper_id: str) -> Optional[PaperProgress]:
             for s in states
         ],
     )
+
+
+# --- understanding analytics (feature 6) ------------------------------------ #
+
+def get_quiz(paper_id: str) -> Optional[tuple[List[Dict[str, Any]], str]]:
+    with connect() as c:
+        row = c.execute(
+            "SELECT bank_json, source FROM quizzes WHERE paper_id = ?", (paper_id,)
+        ).fetchone()
+    return (json.loads(row["bank_json"]), row["source"]) if row else None
+
+
+def save_quiz(paper_id: str, bank: List[Dict[str, Any]], source: str) -> None:
+    """First writer wins, so concurrent first requests agree on one bank."""
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO quizzes (paper_id, bank_json, source) VALUES (?, ?, ?)",
+            (paper_id, json.dumps(bank), source),
+        )
+
+
+def add_attempt(paper_id: str, phase: str, score: float, result: Dict[str, Any]) -> int:
+    with connect() as c:
+        cur = c.execute(
+            "INSERT INTO quiz_attempts (paper_id, phase, score, result_json, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (paper_id, phase, score, json.dumps(result), time.time()),
+        )
+    return int(cur.lastrowid)
+
+
+def list_attempts(paper_id: str) -> List[Dict[str, Any]]:
+    """All quiz attempts, oldest first."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT id, phase, score, result_json FROM quiz_attempts "
+            "WHERE paper_id = ? ORDER BY id",
+            (paper_id,),
+        ).fetchall()
+    return [
+        {"id": r["id"], "phase": r["phase"], "score": r["score"],
+         "result": json.loads(r["result_json"])}
+        for r in rows
+    ]
+
+
+def add_explanation(
+    paper_id: str, prompt_id: str, concept: str, answer: str, score: float,
+    grade: Dict[str, Any],
+) -> int:
+    with connect() as c:
+        cur = c.execute(
+            "INSERT INTO explanations (paper_id, prompt_id, concept, answer, score, "
+            "grade_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (paper_id, prompt_id, concept, answer, score, json.dumps(grade), time.time()),
+        )
+    return int(cur.lastrowid)
+
+
+def list_explanations(paper_id: str) -> List[Dict[str, Any]]:
+    """All graded explanations, oldest first."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT id, prompt_id, concept, score FROM explanations "
+            "WHERE paper_id = ? ORDER BY id",
+            (paper_id,),
+        ).fetchall()
+    return [dict(r) for r in rows]

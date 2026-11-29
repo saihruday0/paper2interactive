@@ -154,5 +154,104 @@ class PaperSummary(BaseModel):
     sections_total: int = 0
 
 
+# --- Understanding analytics (feature 6) ------------------------------------ #
+
+QuizPhase = Literal["pre", "post"]
+ConceptStatus = Literal["understood", "weak", "untested"]
+UNDERSTOOD_THRESHOLD = 0.7
+
+
+class QuizQuestion(BaseModel):
+    """Stored form of a question (includes the answer). Never sent before submit."""
+
+    id: str
+    concept: str
+    prompt: str
+    choices: List[str] = Field(..., min_length=4, max_length=4)
+    correct_index: int = Field(..., ge=0, le=3)
+    phase: QuizPhase
+    source: SourceRef
+
+
+class QuizQuestionPublic(BaseModel):
+    id: str
+    concept: str
+    prompt: str
+    choices: List[str]
+    source_page: int = Field(..., ge=1)  # page only; the quote would reveal the answer
+
+
+class QuizOut(BaseModel):
+    paper_id: str
+    phase: QuizPhase
+    source: Literal["llm", "mock"]
+    questions: List[QuizQuestionPublic]
+
+
+class QuizAttemptIn(BaseModel):
+    # question id -> chosen choice index; unanswered questions count as wrong
+    answers: dict[str, int] = Field(default_factory=dict)
+
+
+class QuizQuestionResult(BaseModel):
+    question_id: str
+    concept: str
+    prompt: str
+    chosen_index: Optional[int] = None
+    correct_index: int
+    correct: bool
+    source: SourceRef
+
+
+class QuizAttemptOut(BaseModel):
+    attempt_id: int
+    paper_id: str
+    phase: QuizPhase
+    score: float  # 0..1
+    correct: int
+    total: int
+    results: List[QuizQuestionResult]
+
+
+class ExplainPrompt(BaseModel):
+    id: str
+    concept: str
+    prompt: str
+    source: SourceRef
+
+
+class ExplainIn(BaseModel):
+    prompt_id: str
+    text: str = Field(..., min_length=1, max_length=4000)
+
+
+class ExplainGrade(BaseModel):
+    attempt_id: int
+    prompt_id: str
+    concept: str
+    score: float  # 0..1
+    feedback: str
+    evidence: Optional[SourceRef] = None  # parser text that supports the feedback
+    graded_by: Literal["llm", "mock"]
+
+
+class ConceptAnalytics(BaseModel):
+    concept: str
+    pre_score: Optional[float] = None
+    post_score: Optional[float] = None
+    explain_score: Optional[float] = None
+    status: ConceptStatus
+
+
+class AnalyticsOut(BaseModel):
+    paper_id: str
+    pre_score: Optional[float] = None
+    post_score: Optional[float] = None
+    pre_attempts: int = 0
+    post_attempts: int = 0
+    explain_attempts: int = 0
+    concepts: List[ConceptAnalytics] = Field(default_factory=list)
+
+
 # Alias for backwards and spec compatibility
 PaperResponse = PaperData

@@ -50,6 +50,7 @@ paper2interactive/
 - `GET  /api/paper/{paper_id}/status` — current `PaperProgress`.
 - `POST /api/paper/{paper_id}/sections/{index}/retry` — re-run a failed section and the rest (409 if that section is not failed). Finished sections are not re-sent to the LLM.
 - `GET  /api/paper/{paper_id}` — the finished `PaperData` (409 until `complete`). Header `X-Paper-Source: llm|mock`. Papers persist across restarts; the database path is `DATABASE_PATH` (default `backend/data/paper2interactive.db`).
+- **Understanding analytics** (all 404 for unknown papers, 409 until `complete`): `GET /api/paper/{id}/quiz?phase=pre|post` (questions without answers; bank of up to 10 is generated once and stored, split into disjoint pre/post halves), `POST /api/paper/{id}/quiz/{phase}` with `{answers: {question_id: choice_index}}` (returns score and per-question results with `SourceRef`; unanswered counts wrong; unknown ids or choices outside 0-3 give 422), `GET /api/paper/{id}/explain-prompts`, `POST /api/paper/{id}/explain` with `{prompt_id, text}` (grade 0-1, feedback, verified `evidence`), `GET /api/paper/{id}/analytics` (latest pre/post score and per-concept `understood|weak|untested`; understood means mean of post-quiz and explain scores >= 0.7). Every attempt is stored in SQLite.
 - The reader route `/paper/demo-gradient-descent` is served from a bundled sample (`frontend/src/lib/demoPaper.ts`) and needs no backend.
 
 ## 4. Universal Data Contract (Pydantic / TypeScript)

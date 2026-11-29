@@ -69,7 +69,7 @@ Replace the fixed stand-in quadratic in `InteractiveDemo` with the paper's own m
 - Unit tests cover the evaluator and spec validation; an e2e test moves a slider and asserts the visual changes.
 
 ## 6. Understanding analytics
-**Status:** todo
+**Status:** done
 
 Measure comprehension: a short quiz before and after reading, "explain it back" prompts graded against the paper, and a view of strong vs. weak concepts.
 

@@ -1,4 +1,14 @@
-import type { PaperProgress, PaperResponse, PaperSummary } from "@/types/paper";
+import type {
+  AnalyticsOut,
+  ExplainGrade,
+  ExplainPrompt,
+  PaperProgress,
+  PaperResponse,
+  PaperSummary,
+  QuizAttemptOut,
+  QuizOut,
+  QuizPhase,
+} from "@/types/paper";
 import { DEMO_PAPER, DEMO_PAPER_ID } from "@/lib/demoPaper";
 
 export const API_BASE_URL: string = (
@@ -145,4 +155,51 @@ export async function deletePaper(paperId: string): Promise<void> {
   if (!response.ok) {
     throw new ApiError(await extractErrorMessage(response), response.status);
   }
+}
+
+/* ------------------------- Understanding analytics ------------------------- */
+
+const paperUrl = (id: string, rest: string) =>
+  `${API_BASE_URL}/paper/${encodeURIComponent(id)}${rest}`;
+
+const getJson = { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" } as const;
+
+const postJson = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+/** The pre or post quiz (no answers). GET /paper/{id}/quiz?phase= */
+export function getQuiz(paperId: string, phase: QuizPhase): Promise<QuizOut> {
+  return request<QuizOut>(paperUrl(paperId, `/quiz?phase=${phase}`), getJson);
+}
+
+/** Submit answers (question id -> choice index). POST /paper/{id}/quiz/{phase} */
+export function submitQuiz(
+  paperId: string,
+  phase: QuizPhase,
+  answers: Record<string, number>
+): Promise<QuizAttemptOut> {
+  return request<QuizAttemptOut>(paperUrl(paperId, `/quiz/${phase}`), postJson({ answers }));
+}
+
+export function getExplainPrompts(paperId: string): Promise<ExplainPrompt[]> {
+  return request<ExplainPrompt[]>(paperUrl(paperId, "/explain-prompts"), getJson);
+}
+
+/** Grade a free-text explanation. POST /paper/{id}/explain */
+export function explainBack(
+  paperId: string,
+  promptId: string,
+  text: string
+): Promise<ExplainGrade> {
+  return request<ExplainGrade>(
+    paperUrl(paperId, "/explain"),
+    postJson({ prompt_id: promptId, text })
+  );
+}
+
+export function getAnalytics(paperId: string): Promise<AnalyticsOut> {
+  return request<AnalyticsOut>(paperUrl(paperId, "/analytics"), getJson);
 }

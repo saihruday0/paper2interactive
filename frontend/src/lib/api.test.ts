@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   deletePaper,
+  explainBack,
+  getAnalytics,
+  getQuiz,
+  submitQuiz,
   getPaper,
   getPaperStatus,
   listPapers,
@@ -153,5 +157,32 @@ describe("library api", () => {
       throw new TypeError("fetch failed");
     });
     await expect(deletePaper("x")).rejects.toThrow(/Unable to reach the server/);
+  });
+});
+
+describe("understanding analytics", () => {
+  it("fetches a quiz phase and posts answers as JSON", async () => {
+    const fetchMock = mockFetch(async () => json({ ok: true }));
+    await getQuiz("abc", "post");
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/paper\/abc\/quiz\?phase=post$/);
+    await submitQuiz("abc", "pre", { q1: 2 });
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toMatch(/\/paper\/abc\/quiz\/pre$/);
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(init?.body as string)).toEqual({ answers: { q1: 2 } });
+  });
+
+  it("posts explanations and reads analytics; surfaces 409", async () => {
+    const fetchMock = mockFetch(async () => json({ ok: true }));
+    await explainBack("abc", "e1", "my words");
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      prompt_id: "e1",
+      text: "my words",
+    });
+    await getAnalytics("abc");
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/paper\/abc\/analytics$/);
+
+    mockFetch(async () => json({ detail: "Paper is processing; wait until it is complete." }, 409));
+    await expect(getAnalytics("abc")).rejects.toMatchObject({ status: 409 });
   });
 });

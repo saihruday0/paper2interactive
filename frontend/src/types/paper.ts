@@ -140,3 +140,79 @@ export interface PaperSummary {
   sections_done: number;
   sections_total: number;
 }
+
+/* ------------------------- Understanding analytics ------------------------- */
+
+export type QuizPhase = "pre" | "post";
+export type ConceptStatus = "understood" | "weak" | "untested";
+
+/** Mirrors schemas.QuizQuestionPublic: no answer and no quote until submitted. */
+export interface QuizQuestion {
+  id: string;
+  concept: string;
+  prompt: string;
+  choices: string[];
+  source_page: number;
+}
+
+export interface QuizOut {
+  paper_id: string;
+  phase: QuizPhase;
+  source: "llm" | "mock";
+  questions: QuizQuestion[];
+}
+
+export interface QuizQuestionResult {
+  question_id: string;
+  concept: string;
+  prompt: string;
+  chosen_index: number | null;
+  correct_index: number;
+  correct: boolean;
+  source: SourceRef;
+}
+
+export interface QuizAttemptOut {
+  attempt_id: number;
+  paper_id: string;
+  phase: QuizPhase;
+  score: number;
+  correct: number;
+  total: number;
+  results: QuizQuestionResult[];
+}
+
+export interface ExplainPrompt {
+  id: string;
+  concept: string;
+  prompt: string;
+  source: SourceRef;
+}
+
+export interface ExplainGrade {
+  attempt_id: number;
+  prompt_id: string;
+  concept: string;
+  score: number;
+  feedback: string;
+  evidence: SourceRef | null;
+  graded_by: "llm" | "mock";
+}
+
+export interface ConceptAnalytics {
+  concept: string;
+  pre_score: number | null;
+  post_score: number | null;
+  explain_score: number | null;
+  status: ConceptStatus;
+}
+
+export interface AnalyticsOut {
+  paper_id: string;
+  pre_score: number | null;
+  post_score: number | null;
+  pre_attempts: number;
+  post_attempts: number;
+  explain_attempts: number;
+  concepts: ConceptAnalytics[];
+}

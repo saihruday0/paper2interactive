@@ -136,3 +136,46 @@ test("multi-upload: one bad PDF does not block the other; library lists and dele
   await page.reload();
   await expect(rows).toHaveCount(before);
 });
+
+test("pre quiz, post quiz and explain-it-back feed the understanding dashboard", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "long_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+  const paperUrl = page.url();
+
+  // Pre-reading quiz: answer every question with the first choice.
+  await page.getByRole("button", { name: "Take pre-reading quiz" }).click();
+  const pre = page.getByRole("region", { name: "Pre-reading quiz" });
+  for (const q of await pre.getByRole("group").all()) {
+    await q.getByRole("radio").first().check();
+  }
+  await pre.getByRole("button", { name: "Submit answers" }).click();
+  await expect(pre.getByTestId("pre-score")).toContainText("Score:");
+
+  // Post-reading quiz.
+  const post = page.getByRole("region", { name: "Post-reading quiz" });
+  for (const q of await post.getByRole("group").all()) {
+    await q.getByRole("radio").first().check();
+  }
+  await post.getByRole("button", { name: "Submit answers" }).click();
+  await expect(post.getByTestId("post-score")).toContainText("Score:");
+
+  // Explain it back.
+  const explain = page.getByRole("region", { name: "Explain it back" });
+  await explain
+    .getByRole("textbox")
+    .first()
+    .fill("Gradient descent repeatedly updates the parameters using the gradient and a learning rate.");
+  await explain.getByRole("button", { name: "Grade my explanation" }).first().click();
+  await expect(explain.getByText(/Score: \d+%/).first()).toBeVisible();
+
+  // Dashboard shows both scores and the per-concept table.
+  await page.getByRole("link", { name: "View my understanding dashboard" }).click();
+  await page.waitForURL(`${paperUrl}/understanding`);
+  await expect(page.getByRole("img", { name: /^Pre score \d+%$/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Post score \d+%$/ })).toBeVisible();
+  await expect(page.getByTestId("change")).toContainText("percentage points");
+  expect(await page.getByRole("row").count()).toBeGreaterThan(1);
+});
