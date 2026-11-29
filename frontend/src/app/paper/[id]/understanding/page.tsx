@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
@@ -8,7 +8,7 @@ import { getAnalytics } from '@/lib/api';
 import type { AnalyticsOut } from '@/types/paper';
 import UnderstandingDashboard from '@/components/UnderstandingDashboard';
 
-export default function UnderstandingPage() {
+function UnderstandingContent() {
   const params = useParams();
   const id = Array.isArray(params?.id) ? params.id[0] : (params?.id as string | undefined);
   const [data, setData] = useState<AnalyticsOut | null>(null);
@@ -47,5 +47,14 @@ export default function UnderstandingPage() {
         {data && <UnderstandingDashboard analytics={data} />}
       </div>
     </div>
+  );
+}
+
+// useParams() needs a Suspense boundary for the production build (cacheComponents).
+export default function UnderstandingPage() {
+  return (
+    <Suspense fallback={null}>
+      <UnderstandingContent />
+    </Suspense>
   );
 }

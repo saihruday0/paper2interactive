@@ -10,7 +10,7 @@ npm run dev
 
 http://localhost:3000
 
-# Tests
+# Tests (details, coverage and latest results: TESTING.md)
 
 # Backend (from backend/; uses the mock LLM, no API key or internet needed)
 pip install -r requirements-dev.txt   # first time only

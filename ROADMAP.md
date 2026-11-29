@@ -105,7 +105,7 @@ Suggest related papers using the free Semantic Scholar recommendations API.
 - Tests use recorded/mocked responses only; no test calls the network.
 
 ## 9. Test report (`TESTING.md`)
-**Status:** todo
+**Status:** done
 
 **Acceptance criteria**
 - `TESTING.md` at the repo root summarizes what is tested per layer (backend, frontend, e2e), how to run each suite and a single test, the fixtures used, and the latest results with date and counts.

@@ -1,0 +1,126 @@
+# TESTING.md
+
+How Paper2Interactive is tested, how to run it, and the latest results. Commands are for Windows/PowerShell, as in [`COMMANDS.md`](COMMANDS.md). The testing rules live in [`CLAUDE.md`](CLAUDE.md#testing).
+
+## Latest results
+
+Run on **2026-11-29** against commit `2b147e4` plus the build fix described under [Known gaps](#known-gaps). Numbers are copied from the tools' own output.
+
+| Layer | Tool | Command (from) | Tests | Result | Time |
+| --- | --- | --- | --- | --- | --- |
+| Backend | pytest | `.\venv\Scripts\python -m pytest` (`backend/`) | 152 | all passed | 16.0 s |
+| Frontend | Vitest | `npm test` (`frontend/`) | 141 in 14 files | all passed | 7.1 s |
+| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 10 | all passed | 42.6 s |
+| Lint | ESLint | `npm run lint` (`frontend/`) | n/a | **2 errors** (see Known gaps) | n/a |
+
+The e2e run used Playwright's own servers: a production build of the frontend, and a backend with the LLM keys blanked (mock path), a throwaway SQLite file and `S2_ENABLED=0`. Nothing was reused from a dev server.
+
+## Rules
+
+- Every feature or bug fix ships with tests (pytest; Vitest; plus Playwright when a user flow changes).
+- pytest, `npm test` and, when frontend or API behaviour changed, `npm run test:e2e` must all pass before committing.
+- Tests never need an API key or network access:
+  - An autouse fixture in `backend/tests/conftest.py` removes `GEMINI_API_KEY`, `OPENAI_API_KEY` and `LLM_PROVIDER`, so the mock path is always used, and points `DATABASE_PATH` at a per-test temp file.
+  - The same file replaces `urllib.request.urlopen` with a guard that raises `NetworkBlocked`, so any accidental real HTTP call fails the test loudly. Tests that need HTTP patch it themselves.
+  - Provider-dependent code is tested by patching a seam (`llm_service._run_llm_sync`, `_run_section_sync`, `quiz_service._run_quiz_sync` / `_run_grade_sync`, `compare_service._run_facets_sync`, `similar_service._get_json`).
+  - Playwright stubs the `/api/paper/*/similar` request in the browser, so e2e never reaches Semantic Scholar.
+
+## Running tests
+
+First time only:
+
+```powershell
+# backend/
+pip install -r requirements-dev.txt
+# frontend/
+npm install
+npx playwright install chromium
+```
+
+| Goal | Command |
+| --- | --- |
+| Whole backend suite | `.\venv\Scripts\python -m pytest` (from `backend/`) |
+| One backend file / test | `.\venv\Scripts\python -m pytest tests/test_api.py` / `... tests/test_api.py::test_health` |
+| Backend tests matching a name | `.\venv\Scripts\python -m pytest -k "quiz"` |
+| Whole frontend suite | `npm test` (from `frontend/`) |
+| One frontend file / test name | `npx vitest run src/lib/api.test.ts` / `npx vitest run src/lib/api.test.ts -t "demo"` |
+| Whole e2e suite | `npm run test:e2e` (from `frontend/`) |
+| One e2e test | `npx playwright test -g "compare"` |
+| Lint | `npm run lint` (from `frontend/`) |
+| Regenerate sample PDFs | `backend\venv\Scripts\python tests\make_fixtures.py` (from the repo root) |
+
+## What each layer covers
+
+### Backend (pytest, 152 tests in 10 files, `backend/tests/`)
+
+| File | Tests | Covers |
+| --- | --- | --- |
+| `test_api.py` | 18 | Health, upload round trip, minimum-page rejection (2- and 4-page PDFs rejected, exactly 5 accepted, `MIN_PAGES` configurable), upload validation (non-PDF, fake PDF, empty, corrupt, oversize, text-free), unknown paper 404, CORS |
+| `test_pdf_parser.py` | 12 | Section and page extraction, references not emitted as a section, title and authors, page ranges, page-chunk fallback, blank and invalid input, `count_pages` |
+| `test_llm_service.py` | 7 | Mock path with no key, grounded text and pages always from the parser, equation and default parameters, provider failure falls back to the mock, LLM draft sanitising, provider selection, parameter validation |
+| `test_processing.py` | 12 | SQLite storage, per-section checkpoints, resume without re-calling finished sections, restart recovery, retry only for failed sections, persistence across restart, status and 409-until-complete |
+| `test_library.py` | 11 | Listing newest first, progress for processing papers, delete (cascade, unknown 404, double delete, delete mid-processing), one bad upload does not block others |
+| `test_source_verifier.py` | 14 | Verbatim matching (case, whitespace, hyphenation, ligatures, curly quotes), unverified flagging, page always from the parser, section hints, verified refs on mock output, refs through the API |
+| `test_model_spec.py` | 27 | Model-spec validation and fallbacks, parameter roles, model-type selection, diagrams, LLM spec sanitising |
+| `test_analytics.py` | 18 | Quiz bank generation and grounding, disjoint pre/post halves, LLM question sanitising and fallback, mock and LLM grading, analytics rollup, the quiz/explain/analytics endpoints, persistence and cascade delete |
+| `test_compare.py` | 10 | Facet grounding, missing facets are `null`, LLM quotes verified or dropped, caching (no rebuild on the second request), 2- and 3-paper responses in order, 422/404/409, cascade |
+| `test_similar.py` | 23 | Response parsing (drops unusable and unsafe-link items), title matching, `unmatched` vs `unavailable`, HTTP layer (timeouts, 429, 500, bad JSON, 404), API-key header, cache lifetimes, switched-off mode, network guard |
+
+### Frontend (Vitest + React Testing Library, 141 tests in 14 files, beside the sources)
+
+| File | Tests | Covers |
+| --- | --- | --- |
+| `src/lib/api.test.ts` | 20 | API client: URLs, methods, error normalisation (FastAPI `detail`), demo-paper short-circuit, quiz/explain/analytics/compare/similar calls |
+| `src/lib/highlight.test.ts` | 4 | Splitting text around a quote for highlighting |
+| `src/lib/models/models.test.ts` | 13 | Linear-regression and logistic evaluators: determinism for a seed, convergence and divergence, no NaN on extreme inputs, and a grep that fails if `eval` or `Function` appears in the model or spec code |
+| `src/lib/models/spec.test.ts` | 18 | Model-spec validation and parameter-role resolution |
+| `src/app/paper/[id]/page.test.tsx` | 3 | Reader page: polling while processing, then the reader; retry flow |
+| `src/components/FileUpload.test.tsx` | 13 | Rejects non-PDF, empty and over-25 MB files client-side, single upload and redirect, batch uploads (independent errors, at most 3 at once) |
+| `src/components/PaperLibrary.test.tsx` | 10 | Rows, progress, delete with confirmation, compare selection (needs 2, ready papers only, cap of 4) |
+| `src/components/PaperViewer.test.tsx` | 11 | Sections, source chips, click-to-highlight, unverified sources |
+| `src/components/ProcessingProgress.test.tsx` | 3 | Per-section status and retry |
+| `src/components/InteractiveDemo.test.tsx` | 24 | The quadratic stand-in (regimes, reset, noise) and the data-model demo (live updates, deterministic samples), fallback to the generic model, assumptions and limitations, equation source |
+| `src/components/ConceptDiagram.test.tsx` | 5 | Diagrams appear in their section; none for an invalid spec or a missing section |
+| `src/components/Understanding.test.tsx` | 7 | Quiz panel, skippable pre-quiz, explain-it-back, dashboard rendering from stored results |
+| `src/components/ComparisonTable.test.tsx` | 4 | Aligned rows for 2 and 3 papers, "Not stated in paper", source chips |
+| `src/components/SimilarPapers.test.tsx` | 6 | Suggestions, loading, unmatched, unavailable, request failure, empty |
+
+### End-to-end (Playwright, 10 scenarios in `frontend/e2e/reader.spec.ts`)
+
+1. Upload a paper, reader loads with sections and simulation, and survives a reload.
+2. Clicking a source chip highlights the cited sentence on its page.
+3. An uploaded paper gets its own model; moving a slider changes the fit and a diagram is shown.
+4. The demo paper loads without a backend and its simulation reacts to sliders.
+5. A PDF under 5 pages is rejected with a clear message and the page stays put.
+6. A non-PDF is rejected on the home page.
+7. Multi-upload: one bad PDF does not block the other; library lists and deletes.
+8. Pre quiz, post quiz and explain-it-back feed the understanding dashboard.
+9. Compare: select papers in the library and see aligned facets with sources (2 and 3 papers).
+10. Similar papers: suggestions render, and an outage leaves the reader untouched.
+
+## Fixtures
+
+PDFs in `tests/fixtures/`, shared by backend tests and Playwright. They are generated by `tests/make_fixtures.py`; edit the script and regenerate rather than editing the PDFs.
+
+| File | Pages | Purpose |
+| --- | --- | --- |
+| `long_paper.pdf` | 7 | Real headings, an equation, a conclusion and references; the main happy-path fixture |
+| `five_page_paper.pdf` | 5 | Boundary: exactly the minimum, accepted |
+| `four_page_paper.pdf` | 4 | Rejected by the minimum-page check |
+| `short_paper.pdf` | 2 | Rejected by the minimum-page check |
+| `not_a_pdf.pdf` | n/a | Non-PDF content, rejected at upload |
+
+## Notes for running e2e
+
+- Use `http://localhost:3000`, not `127.0.0.1`: backend CORS only allows that origin.
+- Playwright **reuses** anything already listening on :8000 or :3000. A dev server started before your latest changes can give misleading results (a missing route returns 404; a dev frontend hides production-build errors). Stop your dev servers first for a clean run.
+- The first run is slower because it builds the frontend (`next build`, retried once automatically).
+
+## Known gaps
+
+- **Lint fails**: `npm run lint` reports 2 errors in `frontend/src/app/page.tsx` (lines 29 and 138: `<a href="/">` instead of `<Link>`). Not touched by this report; the tests do not depend on it.
+- **No CI.** Everything is run by hand before committing.
+- **Real LLM providers are not tested**, by design (no key or network in tests). Provider code paths are covered by patching the provider call, not by calling Gemini or OpenAI.
+- **Semantic Scholar is only tested against mocked responses**; the real API's response shape is assumed from its documentation.
+- **Frontend e2e runs Chromium only.**
+- A production-build failure in the understanding page (a missing `<Suspense>` around `useParams()`) was found while producing this report. Earlier e2e runs had reused a dev server and missed it. It is fixed in the working tree alongside this file.
