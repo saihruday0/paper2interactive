@@ -189,6 +189,7 @@ function PaperContent() {
           <InteractiveDemo
             key={state.paper.paper_id}
             config={state.paper.interactive_config}
+            sectionCount={state.paper.sections.length}
           />
         </PaperViewer>
       )}

@@ -124,6 +124,7 @@ export const DEMO_PAPER: PaperResponse = {
         max: 1.0,
         default: 0.05,
         step: 0.01,
+        role: "learning_rate",
         source: {
           page_number: 4,
           quote: "Convergence therefore requires 0 < α < 2/λ_max",
@@ -138,6 +139,7 @@ export const DEMO_PAPER: PaperResponse = {
         max: 1.0,
         default: 0.1,
         step: 0.05,
+        role: "noise",
         source: {
           page_number: 6,
           quote: "inject zero-mean Gaussian noise into the gradient",
@@ -146,5 +148,35 @@ export const DEMO_PAPER: PaperResponse = {
         },
       },
     ],
+    model_spec: {
+      model_type: "quadratic_gd",
+      equation_text: "w_{t+1} = w_t − α · ∇L(w_t) + ε_t,  with ε_t ~ N(0, σ²)",
+      data: {
+        n_points: 60,
+        noise: 0.5,
+        seed: 42,
+        true_slope: 2,
+        true_intercept: 1,
+        separation: 2,
+      },
+      assumptions: [],
+      limitations: [],
+      source: {
+        page_number: 4,
+        quote: "With update w ← w − α∇L(w), the error contracts by a factor |1 − αλ|",
+        section_index: 2,
+        verified: true,
+      },
+      diagrams: [
+        {
+          kind: "loss_landscape",
+          section_index: 2,
+          caption:
+            "Gradient descent on a one-dimensional loss: each step moves downhill, and a step that is too large overshoots the minimum.",
+          alt_text:
+            "A bowl-shaped loss curve with arrows stepping toward the minimum at the bottom.",
+        },
+      ],
+    },
   },
 };

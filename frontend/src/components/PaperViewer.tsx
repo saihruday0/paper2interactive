@@ -11,6 +11,9 @@ import {
   Quote,
 } from 'lucide-react';
 import { splitByQuote } from '@/lib/highlight';
+import { validateModelSpec } from '@/lib/models/spec';
+import ConceptDiagram from './ConceptDiagram';
+import { SourceChip, SourceContext } from './SourceChip';
 import type { PaperResponse, PaperSection, SourceRef } from '@/types/paper';
 
 /* -------------------------------------------------------------------------- */
@@ -54,49 +57,6 @@ function scrollToId(id: string) {
     behavior: reduceMotion ? 'auto' : 'smooth',
     block: 'start',
   });
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Source chip: links a claim to the exact sentence it came from              */
-/* -------------------------------------------------------------------------- */
-
-function SourceChip({
-  source,
-  active,
-  onSelect,
-}: {
-  source?: SourceRef | null;
-  active: boolean;
-  onSelect: (source: SourceRef) => void;
-}) {
-  if (!source) return null;
-  if (!source.verified) {
-    return (
-      <span
-        title="This quote could not be matched verbatim in the PDF text."
-        className="inline-flex items-center rounded-full border border-dashed border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
-      >
-        Unverified source
-      </span>
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(source)}
-      aria-pressed={active}
-      aria-label={`Locate source (p. ${source.page_number})`}
-      data-source-chip
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-        active
-          ? 'border-amber-300 bg-amber-100 text-amber-900'
-          : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 hover:text-neutral-900'
-      }`}
-    >
-      <Quote className="h-3 w-3" aria-hidden="true" />
-      Source · p. {source.page_number}
-    </button>
-  );
 }
 
 /** The section text with the selected source sentence highlighted. */
@@ -358,11 +318,21 @@ export default function PaperViewer({
     if (ref.section_index !== null) scrollToId(sectionAnchor(ref.section_index));
   }, []);
   const clearSource = useCallback(() => setSelected(null), []);
-  const isSelected = (ref?: SourceRef | null) =>
-    !!ref &&
-    selected !== null &&
-    ref.quote === selected.quote &&
-    ref.page_number === selected.page_number;
+  const sourceContext = useMemo(
+    () => ({ selected, select: selectSource }),
+    [selected, selectSource],
+  );
+
+  // Diagrams from a valid model spec, shown beside the section they illustrate.
+  const diagrams = useMemo(
+    () =>
+      validateModelSpec(
+        paper.interactive_config.model_spec,
+        paper.interactive_config.parameters,
+        paper.sections.length,
+      )?.diagrams ?? [],
+    [paper],
+  );
 
   // Bring the highlighted sentence into view once the panel has rendered.
   useEffect(() => {
@@ -461,6 +431,7 @@ export default function PaperViewer({
   /* ---- Render ------------------------------------------------------------ */
 
   return (
+    <SourceContext.Provider value={sourceContext}>
     <div className="min-h-screen bg-[#fafafc] text-neutral-900">
       {/* Persistent section navigation sits directly below the reader's 56px top bar. */}
       <div className="sticky top-[57px] z-40 border-b border-neutral-200/60 bg-white/80 py-3 backdrop-blur-md">
@@ -562,11 +533,7 @@ export default function PaperViewer({
                     {methodology.problem_formulation}
                   </p>
                   <div className="mt-3">
-                    <SourceChip
-                      source={methodology.problem_source}
-                      active={isSelected(methodology.problem_source)}
-                      onSelect={selectSource}
-                    />
+                    <SourceChip source={methodology.problem_source} />
                   </div>
                 </div>
               </div>
@@ -579,11 +546,7 @@ export default function PaperViewer({
                   <code>{methodology.core_equation_or_rule}</code>
                 </pre>
                 <div className="mt-2">
-                  <SourceChip
-                    source={methodology.equation_source}
-                    active={isSelected(methodology.equation_source)}
-                    onSelect={selectSource}
-                  />
+                  <SourceChip source={methodology.equation_source} />
                 </div>
               </div>
 
@@ -600,11 +563,7 @@ export default function PaperViewer({
                     {methodology.assumptions.map((assumption, i) => (
                       <li key={i}>
                         {assumption}{' '}
-                        <SourceChip
-                          source={methodology.assumption_sources?.[i]}
-                          active={isSelected(methodology.assumption_sources?.[i])}
-                          onSelect={selectSource}
-                        />
+                        <SourceChip source={methodology.assumption_sources?.[i]} />
                       </li>
                     ))}
                   </ul>
@@ -652,12 +611,13 @@ export default function PaperViewer({
                           onTogglePin={togglePin}
                           sourceUrl={sourceUrl}
                         />
-                        <SourceChip
-                          source={section.source}
-                          active={isSelected(section.source)}
-                          onSelect={selectSource}
-                        />
+                        <SourceChip source={section.source} />
                       </div>
+                      {diagrams
+                        .filter((d) => d.section_index === i)
+                        .map((d, k) => (
+                          <ConceptDiagram key={`${d.kind}-${k}`} diagram={d} />
+                        ))}
                       {selected && selected.section_index === i && (
                         <SourceTextPanel
                           section={section}
@@ -692,11 +652,7 @@ export default function PaperViewer({
                     .map((p) => (
                       <li key={p.name} className="flex items-center gap-2">
                         <span>{p.label}</span>
-                        <SourceChip
-                          source={p.source}
-                          active={isSelected(p.source)}
-                          onSelect={selectSource}
-                        />
+                        <SourceChip source={p.source} />
                       </li>
                     ))}
                 </ul>
@@ -717,5 +673,6 @@ export default function PaperViewer({
         </div>
       </div>
     </div>
+    </SourceContext.Provider>
   );
 }

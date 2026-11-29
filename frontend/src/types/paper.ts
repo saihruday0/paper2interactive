@@ -43,6 +43,53 @@ export interface SimulationParameter {
   default: number;
   step: number;
   source?: SourceRef | null;
+  /** Model input this slider drives; absent = guessed from name/label. */
+  role?: ParamRole | null;
+}
+
+export type ModelType =
+  | "quadratic_gd"
+  | "linear_regression"
+  | "logistic_classification";
+export type ParamRole =
+  | "learning_rate"
+  | "iterations"
+  | "noise"
+  | "initial_value"
+  | "regularization"
+  | "n_points";
+export type DiagramKind =
+  | "loss_landscape"
+  | "regression_fit"
+  | "decision_boundary";
+
+/** Mirrors schemas.DataSpec: toy-data generator settings (numbers only). */
+export interface DataSpec {
+  n_points: number;
+  noise: number;
+  seed: number;
+  true_slope: number;
+  true_intercept: number;
+  separation: number;
+}
+
+/** Mirrors schemas.DiagramSpec. `alt_text` is the text alternative. */
+export interface DiagramSpec {
+  kind: DiagramKind;
+  section_index: number;
+  caption: string;
+  alt_text: string;
+}
+
+/** Mirrors schemas.ModelSpec: declarative; the UI never executes it as code. */
+export interface ModelSpec {
+  model_type: ModelType;
+  equation_text: string;
+  data: DataSpec;
+  assumptions: string[];
+  limitations: string[];
+  source?: SourceRef | null;
+  diagrams: DiagramSpec[];
 }
 
 export interface InteractiveConfig {
@@ -50,6 +97,8 @@ export interface InteractiveConfig {
   title: string;
   description: string;
   parameters: SimulationParameter[];
+  /** Absent or invalid: the UI shows the generic stand-in model with a notice. */
+  model_spec?: ModelSpec | null;
 }
 
 export interface PaperResponse {

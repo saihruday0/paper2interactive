@@ -56,7 +56,7 @@ Every visual, chart and claim links back to the exact source sentence and page.
 - Tests cover reference verification (exact match, whitespace/hyphenation differences, no match) and the click-to-highlight behaviour.
 
 ## 5. Pictorial + interactive models
-**Status:** todo
+**Status:** done
 
 Replace the fixed stand-in quadratic in `InteractiveDemo` with the paper's own method or equation, run live on toy data with sliders, and add pictorial diagrams for key concepts.
 

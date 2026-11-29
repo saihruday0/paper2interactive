@@ -42,7 +42,12 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 from pydantic import BaseModel, Field, ValidationError
 
 from app.schemas import (
+    DIAGRAM_KINDS,
+    MODEL_TYPES,
+    PARAM_ROLES,
+    DiagramSpec,
     InteractiveConfig,
+    ModelSpec,
     Methodology,
     PaperData as PaperResponse,
     Section,
@@ -125,12 +130,32 @@ class _DraftParam(BaseModel):
     default: float
     step: float
     quote: str = ""
+    role: str = ""
+
+
+class _DraftDiagram(BaseModel):
+    kind: str = ""
+    section_index: int = 0
+    caption: str = ""
+    alt_text: str = ""
+
+
+class _DraftModel(BaseModel):
+    """Lenient, LLM-facing model spec; `_sanitize_model_spec` validates it."""
+
+    model_type: str = ""
+    equation_text: str = ""
+    equation_quote: str = ""
+    assumptions: List[str] = Field(default_factory=list)
+    limitations: List[str] = Field(default_factory=list)
+    diagrams: List[_DraftDiagram] = Field(default_factory=list)
 
 
 class _DraftConfig(BaseModel):
     title: str = ""
     description: str = ""
     parameters: List[_DraftParam] = Field(default_factory=list)
+    model_spec: _DraftModel = Field(default_factory=_DraftModel)
 
 
 class _Draft(BaseModel):
@@ -187,8 +212,28 @@ _LLM_SCHEMA: Dict[str, Any] = _obj(
                             "default": _NUM,
                             "step": _NUM,
                             "quote": _STR,
+                            "role": _STR,
                         }
                     )
+                ),
+                "model_spec": _obj(
+                    {
+                        "model_type": _STR,
+                        "equation_text": _STR,
+                        "equation_quote": _STR,
+                        "assumptions": _arr(_STR),
+                        "limitations": _arr(_STR),
+                        "diagrams": _arr(
+                            _obj(
+                                {
+                                    "kind": _STR,
+                                    "section_index": _INT,
+                                    "caption": _STR,
+                                    "alt_text": _STR,
+                                }
+                            )
+                        ),
+                    }
                 ),
             }
         ),
@@ -242,6 +287,20 @@ smaller than (max - min). Labels may include symbols, e.g. "Learning Rate (α)".
 sentence or phrase copied WORD FOR WORD from the paper text that supports \
 that item. If you cannot copy one exactly, use an empty string; never \
 paraphrase a quote.
+- "interactive_config.parameters[].role": which model input the slider \
+drives, exactly one of learning_rate, iterations, noise, initial_value, \
+regularization, n_points (each role at most once; empty string if none fits).
+- "interactive_config.model_spec": pick the ONE built-in model that best \
+matches the paper's method. model_type is exactly one of quadratic_gd (plain \
+gradient descent on a 1-D loss), linear_regression (fit y = w*x + b by \
+gradient descent) or logistic_classification (two-class boundary by gradient \
+descent). equation_text is the paper's update rule or objective as plain \
+text; equation_quote is it copied word for word, or empty. "assumptions" and \
+"limitations" are short statements about what this toy model does and does \
+not capture. "diagrams": 0-2 entries, kind exactly one of loss_landscape, \
+regression_fit, decision_boundary, section_index = the section it \
+illustrates, a one-sentence caption and a plain-language alt_text. Never \
+write code or expressions to be executed.
 - Respond with JSON only, matching the provided schema.
 """
 
@@ -459,12 +518,56 @@ _EQUATION_HINT = re.compile(r"[=←]|:=")
 def _default_parameters() -> List[_DraftParam]:
     return [
         _DraftParam(name="learning_rate", label="Learning Rate (α)",
-                    min=0.001, max=1.0, default=0.05, step=0.01),
+                    min=0.001, max=1.0, default=0.05, step=0.01, role="learning_rate"),
         _DraftParam(name="noise_std", label="Gradient Noise (σ)",
-                    min=0.0, max=1.0, default=0.1, step=0.01),
+                    min=0.0, max=1.0, default=0.1, step=0.01, role="noise"),
         _DraftParam(name="num_iterations", label="Iterations (T)",
-                    min=10, max=500, default=100, step=10),
+                    min=10, max=500, default=100, step=10, role="iterations"),
     ]
+
+
+_MODEL_KEYWORDS = (
+    ("logistic_classification", re.compile(r"logistic|classif|decision boundary", re.I)),
+    ("linear_regression", re.compile(r"regression|least[- ]squares|linear model", re.I)),
+)
+
+_DIAGRAM_FOR = {
+    "quadratic_gd": (
+        "loss_landscape",
+        "Gradient descent on a one-dimensional loss: each step moves downhill, and a "
+        "step that is too large overshoots the minimum.",
+        "A bowl-shaped loss curve with arrows stepping toward the minimum at the bottom.",
+    ),
+    "linear_regression": (
+        "regression_fit",
+        "A line fitted to noisy points by gradient descent; the vertical gaps are the "
+        "residuals the loss penalises.",
+        "Scattered points around a rising line, with short vertical segments from each "
+        "point to the line.",
+    ),
+    "logistic_classification": (
+        "decision_boundary",
+        "Two classes of points separated by a learned straight decision boundary.",
+        "Two clusters of points, one on each side of a diagonal dividing line.",
+    ),
+}
+
+
+def _default_diagram(model_type: str, section_index: int) -> DiagramSpec:
+    kind, caption, alt = _DIAGRAM_FOR[model_type]
+    return DiagramSpec(
+        kind=kind, section_index=section_index, caption=caption, alt_text=alt
+    )
+
+
+def _pick_model_type(parsed: Dict[str, Any]) -> str:
+    """Mock model choice: keyword vote over the paper text (default: quadratic_gd)."""
+    text = " ".join(s.get("grounded_text", "") for s in parsed.get("sections") or [])
+    text = f"{parsed.get('title') or ''} {text}"
+    for model_type, pattern in _MODEL_KEYWORDS:
+        if pattern.search(text):
+            return model_type
+    return "quadratic_gd"
 
 
 def _guess_equation(text: str) -> str:
@@ -483,6 +586,29 @@ def _guess_assumptions(text: str) -> List[str]:
         if re.search(r"\bassum(?:e|es|ed|ing|ption|ptions)\b", s, re.IGNORECASE)
     ]
     return found[:4]
+
+
+def _mock_model_spec(parsed: Dict[str, Any], equation: str, equation_quote: str) -> _DraftModel:
+    model_type = _pick_model_type(parsed)
+    sections = parsed.get("sections") or []
+    method_idx = next(
+        (i for i, s in enumerate(sections)
+         if (s.get("section_name") or "").lower() == "methodology"),
+        0,
+    )
+    diagrams: List[_DraftDiagram] = []
+    if sections:
+        d = _default_diagram(model_type, method_idx)
+        diagrams.append(
+            _DraftDiagram(kind=d.kind, section_index=d.section_index,
+                          caption=d.caption, alt_text=d.alt_text)
+        )
+    return _DraftModel(
+        model_type=model_type,
+        equation_text=equation,
+        equation_quote=equation_quote,
+        diagrams=diagrams,
+    )
 
 
 def _mock_draft(parsed: Dict[str, Any]) -> _Draft:
@@ -542,6 +668,7 @@ def _mock_draft(parsed: Dict[str, Any]) -> _Draft:
             title="Learning Rate & Loss Exploration",
             description="Adjust learning rate and noise to observe parameter convergence.",
             parameters=params,
+            model_spec=_mock_model_spec(parsed, equation, guessed_eq),
         ),
     )
 
@@ -555,6 +682,7 @@ def _sanitize_parameters(
 ) -> List[SimulationParameter]:
     out: List[SimulationParameter] = []
     seen: set = set()
+    used_roles: set = set()
     for i, p in enumerate(params):
         if len(out) >= _MAX_PARAMETERS:
             break
@@ -575,6 +703,12 @@ def _sanitize_parameters(
             name, n = f"{base}_{n}", n + 1
         seen.add(name)
 
+        role = p.role.strip().lower()
+        if role not in PARAM_ROLES or role in used_roles:
+            role = ""  # unknown or duplicate role: the UI falls back to name matching
+        if role:
+            used_roles.add(role)
+
         try:
             out.append(
                 SimulationParameter(
@@ -585,11 +719,73 @@ def _sanitize_parameters(
                     default=default,
                     step=step,
                     source=index.locate(p.quote) if (index and p.quote) else None,
+                    role=role or None,
                 )
             )
         except ValidationError as exc:
             logger.warning("Dropping invalid simulation parameter %r: %s", p.name, exc)
     return out
+
+
+_MAX_SPEC_LIST = 5
+_MAX_SPEC_TEXT = 300
+
+
+def _sanitize_model_spec(
+    m: _DraftModel,
+    params: List[SimulationParameter],
+    n_sections: int,
+    index: SourceIndex,
+    equation_source: Optional[SourceRef],
+    default_section: int = 0,
+) -> Optional[ModelSpec]:
+    """
+    Validate the LLM's model spec. Returns None (never raises) when it is unusable,
+    in which case the UI shows the generic stand-in model with a notice.
+    """
+    model_type = m.model_type.strip().lower()
+    if model_type not in MODEL_TYPES:
+        return None
+    equation = m.equation_text.strip()
+    if not equation:
+        return None
+    roles = {p.role for p in params if p.role}
+    if model_type != "quadratic_gd" and not {"learning_rate", "iterations"} <= roles:
+        return None  # the data models cannot run without these two sliders
+
+    def clean(items: List[str]) -> List[str]:
+        return [_truncate(x, _MAX_SPEC_TEXT) for x in items if x.strip()][:_MAX_SPEC_LIST]
+
+    diagrams: List[DiagramSpec] = []
+    for d in m.diagrams:
+        kind = d.kind.strip().lower()
+        if (
+            kind in DIAGRAM_KINDS
+            and 0 <= d.section_index < n_sections
+            and d.caption.strip()
+            and d.alt_text.strip()
+            and len(diagrams) < 2
+        ):
+            diagrams.append(
+                DiagramSpec(
+                    kind=kind,
+                    section_index=d.section_index,
+                    caption=_truncate(d.caption, _MAX_SPEC_TEXT),
+                    alt_text=_truncate(d.alt_text, _MAX_SPEC_TEXT),
+                )
+            )
+    if not diagrams and n_sections:
+        diagrams.append(_default_diagram(model_type, min(default_section, n_sections - 1)))
+
+    source = index.locate(m.equation_quote) if m.equation_quote.strip() else equation_source
+    return ModelSpec(
+        model_type=model_type,
+        equation_text=_truncate(equation, _MAX_SPEC_TEXT),
+        assumptions=clean(m.assumptions),
+        limitations=clean(m.limitations),
+        source=source,
+        diagrams=diagrams,
+    )
 
 
 def _assemble(parsed: Dict[str, Any], paper_id: str, draft: _Draft) -> PaperResponse:
@@ -680,6 +876,17 @@ def _assemble(parsed: Dict[str, Any], paper_id: str, draft: _Draft) -> PaperResp
         title=cfg.title.strip() or fallback().interactive_config.title,
         description=cfg.description.strip() or fallback().interactive_config.description,
         parameters=params,
+        model_spec=_sanitize_model_spec(
+            cfg.model_spec,
+            params,
+            len(sections),
+            index,
+            methodology.equation_source,
+            default_section=next(
+                (i for i, s in enumerate(sections) if s.section_name.lower() == "methodology"),
+                0,
+            ),
+        ),
     )
 
     return PaperResponse(

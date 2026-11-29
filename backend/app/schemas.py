@@ -1,6 +1,6 @@
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SourceRef(BaseModel):
@@ -34,6 +34,19 @@ class Methodology(BaseModel):
     assumption_sources: List[Optional[SourceRef]] = Field(default_factory=list)
 
 
+ModelType = Literal["quadratic_gd", "linear_regression", "logistic_classification"]
+ParamRole = Literal[
+    "learning_rate", "iterations", "noise", "initial_value", "regularization", "n_points"
+]
+DiagramKind = Literal["loss_landscape", "regression_fit", "decision_boundary"]
+
+MODEL_TYPES = ("quadratic_gd", "linear_regression", "logistic_classification")
+PARAM_ROLES = (
+    "learning_rate", "iterations", "noise", "initial_value", "regularization", "n_points"
+)
+DIAGRAM_KINDS = ("loss_landscape", "regression_fit", "decision_boundary")
+
+
 class SimulationParameter(BaseModel):
     name: str
     label: str
@@ -42,6 +55,8 @@ class SimulationParameter(BaseModel):
     default: float
     step: float = Field(..., gt=0)
     source: Optional[SourceRef] = None
+    # Which model input this slider drives; None = guessed from name/label by the UI.
+    role: Optional[ParamRole] = None
 
     @model_validator(mode="after")
     def validate_range(self) -> "SimulationParameter":
@@ -52,11 +67,47 @@ class SimulationParameter(BaseModel):
         return self
 
 
+class DataSpec(BaseModel):
+    """Toy-data generator settings. All values are numbers; there is no code."""
+
+    n_points: int = Field(60, ge=10, le=500)
+    noise: float = Field(0.5, ge=0, le=10)
+    seed: int = 42
+    true_slope: float = Field(2.0, ge=-10, le=10)
+    true_intercept: float = Field(1.0, ge=-10, le=10)
+    separation: float = Field(2.0, gt=0, le=10)
+
+
+class DiagramSpec(BaseModel):
+    kind: DiagramKind
+    section_index: int = Field(..., ge=0)
+    caption: str
+    alt_text: str
+
+
+class ModelSpec(BaseModel):
+    """Declarative description of the model the demo runs (never executed as code)."""
+
+    model_config = ConfigDict(protected_namespaces=())
+
+    model_type: ModelType
+    equation_text: str
+    data: DataSpec = Field(default_factory=DataSpec)
+    assumptions: List[str] = Field(default_factory=list)
+    limitations: List[str] = Field(default_factory=list)
+    source: Optional[SourceRef] = None
+    diagrams: List[DiagramSpec] = Field(default_factory=list)
+
+
 class InteractiveConfig(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     simulation_type: Literal["parameter_sweep"] = "parameter_sweep"
     title: str
     description: str
     parameters: List[SimulationParameter] = Field(default_factory=list)
+    # None = no valid spec; the UI then shows the generic stand-in model.
+    model_spec: Optional[ModelSpec] = None
 
 
 class PaperData(BaseModel):

@@ -45,6 +45,32 @@ test("clicking a source chip highlights the cited sentence on its page", async (
   await expect(page.getByTestId("source-text")).toHaveCount(0);
 });
 
+test("uploaded paper gets its own model: moving a slider changes the fit and a diagram is shown", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "long_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+
+  // long_paper.pdf talks about linear regression, so the mock picks that model.
+  await expect(page.getByTestId("data-model-demo")).toBeVisible();
+  await expect(page.getByTestId("generic-model-notice")).toHaveCount(0);
+  const status = page.getByTestId("model-status");
+  await expect(status).toHaveText("Converged");
+  const slope = page.getByText(/^Slope w/).locator("xpath=following-sibling::dd");
+  const before = await slope.textContent();
+
+  // A far-too-large learning rate makes gradient descent diverge, and the numbers change.
+  await page.getByLabel("Learning Rate (α)").fill("1");
+  await expect(status).toHaveText("Diverging");
+  await expect(slope).not.toHaveText(before!);
+
+  // The regression diagram sits in the methodology section with a text alternative.
+  const diagram = page.getByTestId("concept-diagram");
+  await expect(diagram).toBeVisible();
+  await expect(diagram.getByRole("img")).toHaveAccessibleName(/points around a rising line/i);
+});
+
 test("demo paper loads on the reader page and the simulation reacts to sliders", async ({ page }) => {
   await page.goto("/paper/demo-gradient-descent");
 

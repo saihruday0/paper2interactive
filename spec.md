@@ -88,12 +88,29 @@ paper2interactive/
         "max": 1.0,
         "default": 0.05,
         "step": 0.01,
-        "source": "SourceRef | null"
+        "source": "SourceRef | null",
+        "role": "learning_rate | iterations | noise | initial_value | regularization | n_points | null"
       }
-    ]
+    ],
+    "model_spec": "ModelSpec | null"
   }
 }
 ```
+
+**`ModelSpec` (feature 5).** Declarative description of the model the demo runs; it is data, never executed as code (no `eval`).
+
+```json
+{
+  "model_type": "quadratic_gd | linear_regression | logistic_classification",
+  "equation_text": "display text of the paper's rule",
+  "data": { "n_points": 60, "noise": 0.5, "seed": 42, "true_slope": 2.0, "true_intercept": 1.0, "separation": 2.0 },
+  "assumptions": ["string"], "limitations": ["string"],
+  "source": "SourceRef | null",
+  "diagrams": [{ "kind": "loss_landscape | regression_fit | decision_boundary", "section_index": 2, "caption": "string", "alt_text": "string" }]
+}
+```
+
+The backend validates it (`llm_service._sanitize_model_spec`): unknown type, empty equation, a data model (linear/logistic) without `learning_rate` and `iterations` slider roles, or an out-of-range value yield `model_spec: null`; bad diagrams are dropped. The frontend re-validates (`lib/models/spec.ts`). With no valid spec, the reader runs the generic quadratic stand-in and shows a "Generic model" notice. Each slider's `role` says which model input it drives; papers stored without roles fall back to a name guess.
 
 **`SourceRef` (traceability).** Every `source` field is optional/nullable. `quote` and `page_number` always come from the PDF parser's text, never from the LLM: the LLM only proposes a candidate quote, and `services/source_verifier.py` searches the page text for it (ignoring case, whitespace runs, ligatures, curly quotes and end-of-line hyphenation). A match gives `verified: true` with the parser's own wording, the page it was found on, and the `section_index` whose text contains it. No match gives `verified: false`, with the candidate quote and the hinted section's page; the UI shows these as "Unverified source" and offers no highlight.
 

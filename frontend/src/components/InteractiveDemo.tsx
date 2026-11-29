@@ -20,7 +20,26 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { InteractiveConfig, SimulationParameter } from '@/types/paper';
+import {
+  clampToParam,
+  formatNum,
+  formatParam,
+  formatTick,
+} from '@/lib/models/format';
+import { gaussian, mulberry32 } from '@/lib/models/rng';
+import {
+  resolveRoles,
+  validateModelSpec,
+  valueForRole,
+  type Role,
+} from '@/lib/models/spec';
+import type {
+  InteractiveConfig,
+  ModelSpec,
+  ParamRole,
+} from '@/types/paper';
+import DataModelDemo, { type DataModelDemoProps } from './DataModelDemo';
+import { SourceChip } from './SourceChip';
 
 /* -------------------------------------------------------------------------- */
 /*  Model constants                                                            */
@@ -44,46 +63,17 @@ const LOG_FLOOR = 1e-12;
 /*  Parameter roles                                                            */
 /* -------------------------------------------------------------------------- */
 
-type Role = 'learning_rate' | 'iterations' | 'noise' | 'initial' | 'unused';
-
-function roleOf(p: SimulationParameter): Role {
-  const key = `${p.name} ${p.label}`.toLowerCase();
-  if (/learning|\blr\b|alpha|α|\beta\b|η|step[_ ]?size/.test(key))
-    return 'learning_rate';
-  if (/iter|epoch|steps?\b|n_?steps/.test(key)) return 'iterations';
-  if (/noise|sigma|σ|std|stochastic|variance/.test(key)) return 'noise';
-  if (/init|theta_?0|θ_?0|start/.test(key)) return 'initial';
-  return 'unused';
-}
-
+// Slider roles come from the spec (`p.role`) or, for older papers, a name guess;
+// see lib/models/spec.ts. This model uses four of them.
 const ROLE_HINT: Record<Role, string> = {
   learning_rate: 'Step size α',
   iterations: 'Number of updates',
   noise: 'Gradient noise σ',
-  initial: 'Initial θ₀',
+  initial_value: 'Initial θ₀',
+  regularization: 'Not used by this model',
+  n_points: 'Not used by this model',
   unused: 'Not used by this model',
 };
-
-/* -------------------------------------------------------------------------- */
-/*  Deterministic RNG (so the curve is stable while dragging sliders)          */
-/* -------------------------------------------------------------------------- */
-
-function mulberry32(seed: number) {
-  let a = seed | 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function gaussian(rand: () => number) {
-  let u = 0;
-  while (u === 0) u = rand();
-  const v = rand();
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
-}
 
 /* -------------------------------------------------------------------------- */
 /*  Simulation                                                                 */
@@ -157,54 +147,50 @@ const REGIME_UI: Record<
 };
 
 /* -------------------------------------------------------------------------- */
-/*  Formatting helpers                                                         */
-/* -------------------------------------------------------------------------- */
-
-function decimalsOf(n: number): number {
-  const s = String(n);
-  if (s.includes('e-')) return parseInt(s.split('e-')[1] ?? '0', 10);
-  const i = s.indexOf('.');
-  return i < 0 ? 0 : s.length - i - 1;
-}
-
-function formatParam(p: SimulationParameter, v: number): string {
-  const d = Math.min(6, Math.max(decimalsOf(p.step), decimalsOf(p.min)));
-  return v.toFixed(d);
-}
-
-function formatNum(v: number): string {
-  if (!Number.isFinite(v)) return '∞';
-  if (v === 0) return '0';
-  const a = Math.abs(v);
-  if (a >= 1e4 || a < 1e-2) return v.toExponential(2);
-  return v.toFixed(a >= 100 ? 1 : 3);
-}
-
-function formatTick(v: number): string {
-  if (!Number.isFinite(v)) return '';
-  if (v === 0) return '0';
-  const a = Math.abs(v);
-  if (a >= 1e4 || a < 1e-2) return v.toExponential(0);
-  return Number.isInteger(v) ? String(v) : v.toFixed(1);
-}
-
-function clampToParam(p: SimulationParameter, v: number): number {
-  const lo = Math.min(p.min, p.max);
-  const hi = Math.max(p.min, p.max);
-  return Math.max(lo, Math.min(hi, v));
-}
-
-/* -------------------------------------------------------------------------- */
 /*  Component                                                                  */
 /* -------------------------------------------------------------------------- */
 
 export interface InteractiveDemoProps {
   config: InteractiveConfig;
+  /**
+   * Number of paper sections; used to drop diagram references that point at a
+   * section that does not exist. Defaults to "no limit" when omitted.
+   */
+  sectionCount?: number;
 }
 
 type View = 'loss' | 'theta';
 
-export default function InteractiveDemo({ config }: InteractiveDemoProps) {
+/**
+ * Picks the model from the (validated) spec. A missing or invalid spec falls back
+ * to the generic quadratic stand-in with a visible notice.
+ */
+export default function InteractiveDemo({
+  config,
+  sectionCount = Number.MAX_SAFE_INTEGER,
+}: InteractiveDemoProps) {
+  const spec = useMemo(
+    () => validateModelSpec(config.model_spec, config.parameters, sectionCount),
+    [config.model_spec, config.parameters, sectionCount],
+  );
+  if (spec && spec.model_type !== 'quadratic_gd') {
+    return (
+      <DataModelDemo
+        config={config}
+        spec={spec as DataModelDemoProps['spec']}
+      />
+    );
+  }
+  return <QuadraticDemo config={config} spec={spec} />;
+}
+
+function QuadraticDemo({
+  config,
+  spec,
+}: {
+  config: InteractiveConfig;
+  spec: ModelSpec | null;
+}) {
   const { parameters } = config;
 
   const defaults = useMemo(() => {
@@ -229,27 +215,12 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
 
   /* ---- Map the dynamic parameters onto model inputs ---------------------- */
 
-  const roles = useMemo(() => {
-    const map: Record<string, Role> = {};
-    const taken = new Set<Role>();
-    for (const p of parameters) {
-      const r = roleOf(p);
-      // First parameter wins each role; duplicates are shown but unused.
-      if (r !== 'unused' && !taken.has(r)) {
-        map[p.name] = r;
-        taken.add(r);
-      } else {
-        map[p.name] = 'unused';
-      }
-    }
-    return map;
-  }, [parameters]);
+  // First parameter wins each role; duplicates are shown but unused.
+  const roles = useMemo(() => resolveRoles(parameters), [parameters]);
 
   const valueFor = useCallback(
-    (role: Role, fallback: number) => {
-      const p = parameters.find((x) => roles[x.name] === role);
-      return p ? (values[p.name] ?? fallback) : fallback;
-    },
+    (role: ParamRole, fallback: number) =>
+      valueForRole(parameters, roles, values, role, fallback),
     [parameters, roles, values],
   );
 
@@ -258,7 +229,7 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
     1,
     Math.round(valueFor('iterations', FALLBACK_ITERATIONS)),
   );
-  const theta0 = valueFor('initial', FALLBACK_THETA0);
+  const theta0 = valueFor('initial_value', FALLBACK_THETA0);
   const sigma = Math.max(0, valueFor('noise', FALLBACK_NOISE));
 
   const hasLR = parameters.some((p) => roles[p.name] === 'learning_rate');
@@ -301,6 +272,28 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
 
   return (
     <div className="space-y-6 text-neutral-900">
+      {!spec && (
+        <p
+          role="note"
+          data-testid="generic-model-notice"
+          className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          Generic model: no usable model could be derived from this paper, so
+          the sliders drive a simple stand-in (gradient descent on a quadratic)
+          rather than the paper&apos;s own method.
+        </p>
+      )}
+      {spec && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-neutral-700">
+          <span className="text-neutral-500">Paper&apos;s rule:</span>
+          <code className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-xs">
+            {spec.equation_text}
+          </code>
+          <SourceChip source={spec.source} />
+        </p>
+      )}
+
       {/* Status strip */}
       <div className="flex flex-wrap items-center gap-3">
         <span
@@ -376,6 +369,11 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
                   </span>
                   <span>{formatParam(p, p.max)}</span>
                 </div>
+                {p.source && (
+                  <div className="mt-1">
+                    <SourceChip source={p.source} />
+                  </div>
+                )}
               </div>
             );
           })}
@@ -511,7 +509,7 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
                     }}
                     labelStyle={{ color: '#525252' }}
                     labelFormatter={(l) => `Iteration ${l}`}
-                    formatter={(v: any) => [
+                    formatter={(v: unknown) => [
                       formatNum(typeof v === 'number' ? v : Number(v) || 0),
                       view === 'loss' ? 'J(θ)' : 'θ',
                     ]}
@@ -625,11 +623,22 @@ export default function InteractiveDemo({ config }: InteractiveDemoProps) {
             the paper&apos;s actual setting.
           </li>
           <li>
-            <span className="text-neutral-900">Parameter mapping.</span> Sliders
-            are matched to model inputs by name (learning rate, iterations,
-            noise, initial value). Any other parameter from the paper is shown
-            but does not affect this model.
+            <span className="text-neutral-900">Parameter mapping.</span> Each
+            slider drives the model input named by its role (learning rate,
+            iterations, noise, initial value); for papers stored without roles
+            the role is guessed from the name. Any other parameter from the
+            paper is shown but does not affect this model.
           </li>
+          {spec?.assumptions.map((t) => (
+            <li key={`a-${t}`}>
+              <span className="text-neutral-900">Assumption.</span> {t}
+            </li>
+          ))}
+          {spec?.limitations.map((t) => (
+            <li key={`l-${t}`}>
+              <span className="text-neutral-900">Limitation.</span> {t}
+            </li>
+          ))}
         </ul>
       </section>
     </div>
