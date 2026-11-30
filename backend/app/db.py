@@ -39,6 +39,12 @@ CREATE TABLE IF NOT EXISTS sections (
     error    TEXT,
     PRIMARY KEY (paper_id, idx)
 );
+CREATE TABLE IF NOT EXISTS figures (
+    paper_id TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+    idx      INTEGER NOT NULL,
+    data     BLOB NOT NULL,
+    PRIMARY KEY (paper_id, idx)
+);
 CREATE TABLE IF NOT EXISTS paper_facets (
     paper_id    TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
     facets_json TEXT NOT NULL,
@@ -98,7 +104,9 @@ def connect() -> Iterator[sqlite3.Connection]:
 
 # --- papers ---------------------------------------------------------------- #
 
-def create_paper(paper_id: str, parsed: Dict[str, Any]) -> None:
+def create_paper(
+    paper_id: str, parsed: Dict[str, Any], figure_images: Optional[List[bytes]] = None
+) -> None:
     now = time.time()
     with connect() as c:
         c.execute(
@@ -110,6 +118,19 @@ def create_paper(paper_id: str, parsed: Dict[str, Any]) -> None:
             "INSERT INTO sections (paper_id, idx, status) VALUES (?, ?, 'pending')",
             [(paper_id, i) for i in range(len(parsed.get("sections") or []))],
         )
+        if figure_images:
+            c.executemany(
+                "INSERT INTO figures (paper_id, idx, data) VALUES (?, ?, ?)",
+                [(paper_id, i, img) for i, img in enumerate(figure_images)],
+            )
+
+
+def get_figure_image(paper_id: str, idx: int) -> Optional[bytes]:
+    with connect() as c:
+        row = c.execute(
+            "SELECT data FROM figures WHERE paper_id = ? AND idx = ?", (paper_id, idx)
+        ).fetchone()
+    return bytes(row["data"]) if row else None
 
 
 def get_parsed(paper_id: str) -> Optional[Dict[str, Any]]:

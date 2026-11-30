@@ -133,6 +133,11 @@ export async function getPaper(paperId: string): Promise<PaperResponse> {
   });
 }
 
+/** URL of the PNG for one extracted figure or table. */
+export function figureUrl(paperId: string, figureId: number): string {
+  return `${API_BASE_URL}/paper/${encodeURIComponent(paperId)}/figures/${figureId}`;
+}
+
 /** All stored papers, newest first. GET {API_BASE_URL}/papers */
 export async function listPapers(): Promise<PaperSummary[]> {
   return request<PaperSummary[]>(`${API_BASE_URL}/papers`, {

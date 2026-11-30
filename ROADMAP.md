@@ -137,7 +137,7 @@ The LLM returns validated **data only** (never code, SVG or HTML) describing a d
 - Tests: Vitest for the step reducer and controls (fake timers), model-training frame equals final result, reduced-motion behaviour, and a Playwright test that stepping advances the caption and highlighted node.
 
 ## 12. The paper's own figures, tables and equations
-**Status:** todo
+**Status:** done
 
 **Acceptance criteria**
 - `pdf_parser` extracts figures (embedded images and vector-drawing regions) and tables with PyMuPDF, with page number, bounding box and caption (found from "Figure N"/"Table N" text); images are stored per paper (size-capped) and served by an endpoint, and are deleted with the paper.

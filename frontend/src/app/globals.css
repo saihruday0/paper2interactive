@@ -167,3 +167,19 @@ input:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Equation explorer: symbols in a KaTeX equation that the paper defines or can be asked about. */
+.eq-symbol {
+  cursor: help;
+  border-radius: 2px;
+  outline-offset: 2px;
+  text-decoration: underline dotted #a3a3a3;
+  text-underline-offset: 3px;
+}
+.eq-symbol:hover,
+.eq-symbol:focus-visible,
+.eq-symbol[data-active="true"] {
+  background: #fef3c7;
+  outline: 2px solid #f59e0b;
+}

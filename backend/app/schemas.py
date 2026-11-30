@@ -24,6 +24,16 @@ class Section(BaseModel):
     source: Optional[SourceRef] = None
 
 
+class EquationSymbol(BaseModel):
+    """One symbol of the core equation. `meaning`/`source` are set only when the
+    paper itself defines it (verified quote); otherwise both are None and the UI
+    says "not defined in paper"."""
+
+    symbol: str = Field(..., min_length=1, max_length=12)
+    meaning: Optional[str] = Field(default=None, max_length=120)
+    source: Optional[SourceRef] = None
+
+
 class Methodology(BaseModel):
     problem_formulation: str
     core_equation_or_rule: str
@@ -32,6 +42,9 @@ class Methodology(BaseModel):
     equation_source: Optional[SourceRef] = None
     # Parallel to `assumptions` (same length); None where no source was found.
     assumption_sources: List[Optional[SourceRef]] = Field(default_factory=list)
+    # Optional LaTeX for the core equation (KaTeX subset, sanitised); None = render the text.
+    equation_latex: Optional[str] = Field(default=None, max_length=500)
+    symbols: List[EquationSymbol] = Field(default_factory=list)
 
 
 ModelType = Literal["quadratic_gd", "linear_regression", "logistic_classification"]
@@ -166,6 +179,21 @@ class VisualExplanation(BaseModel):
         return self
 
 
+FigureKind = Literal["figure", "table"]
+MAX_FIGURES = 30
+
+
+class PaperFigure(BaseModel):
+    """A figure or table cut out of the PDF. The image is served separately."""
+
+    id: int = Field(..., ge=0)
+    kind: FigureKind
+    label: str = ""  # e.g. "Figure 2"; empty for an uncaptioned embedded image
+    caption: str = Field(default="", max_length=400)  # parser text, never LLM wording
+    page_number: int = Field(..., ge=1)
+    section_index: Optional[int] = Field(default=None, ge=0)
+
+
 class PaperData(BaseModel):
     paper_id: str
     title: str
@@ -176,6 +204,8 @@ class PaperData(BaseModel):
     interactive_config: InteractiveConfig
     # Empty when no supported diagram fits the paper (never a placeholder).
     visuals: List[VisualExplanation] = Field(default_factory=list)
+    # Figures/tables extracted from the PDF (feature 12); empty when none were found.
+    figures: List[PaperFigure] = Field(default_factory=list)
 
 
 SectionStatus = Literal["pending", "running", "done", "failed"]

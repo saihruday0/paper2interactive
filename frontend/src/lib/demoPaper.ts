@@ -95,6 +95,26 @@ export const DEMO_PAPER: PaperResponse = {
       section_index: 2,
       verified: true,
     },
+    equation_latex: String.raw`w_{t+1} = w_t - \alpha \, \nabla L(w_t) + \varepsilon_t, \quad \varepsilon_t \sim \mathcal{N}(0, \sigma^2)`,
+    // Only alpha is defined by a sentence in the demo text; the rest are shown as undefined.
+    symbols: [
+      {
+        symbol: "w",
+      },
+      {
+        symbol: "α",
+        meaning: "the learning rate",
+        source: {
+          page_number: 1,
+          quote:
+            "Its behavior is governed chiefly by the learning rate α: too small and progress stalls, too large and the iterates diverge.",
+          section_index: 0,
+          verified: true,
+        },
+      },
+      { symbol: "ε" },
+      { symbol: "σ" },
+    ],
     assumption_sources: [
       {
         page_number: 2,

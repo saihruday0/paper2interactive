@@ -25,6 +25,13 @@ export interface PaperSection {
   source?: SourceRef | null;
 }
 
+/** One symbol of the core equation. No meaning/source = "not defined in paper". */
+export interface EquationSymbol {
+  symbol: string;
+  meaning?: string | null;
+  source?: SourceRef | null;
+}
+
 export interface Methodology {
   problem_formulation: string;
   core_equation_or_rule: string;
@@ -33,6 +40,19 @@ export interface Methodology {
   equation_source?: SourceRef | null;
   /** Parallel to `assumptions`; null where no source was found. */
   assumption_sources?: (SourceRef | null)[];
+  /** KaTeX-compatible LaTeX for the equation, when the backend produced one. */
+  equation_latex?: string | null;
+  symbols?: EquationSymbol[];
+}
+
+export interface PaperFigure {
+  id: number;
+  kind: "figure" | "table";
+  /** e.g. "Figure 2"; empty for an uncaptioned embedded image. */
+  label: string;
+  caption: string;
+  page_number: number;
+  section_index: number | null;
 }
 
 export interface SimulationParameter {
@@ -146,6 +166,8 @@ export interface PaperResponse {
   interactive_config: InteractiveConfig;
   /** Absent on papers stored before feature 10; empty when no diagram fits. */
   visuals?: VisualExplanation[];
+  /** Figures and tables cut from the PDF; absent on older papers. */
+  figures?: PaperFigure[];
 }
 export type SectionStatus = "pending" | "running" | "done" | "failed";
 export type PaperStatus = "processing" | "complete" | "failed";

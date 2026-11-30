@@ -46,14 +46,17 @@ from app.schemas import (
     MODEL_TYPES,
     PARAM_ROLES,
     DiagramSpec,
+    EquationSymbol,
     InteractiveConfig,
     ModelSpec,
     Methodology,
     PaperData as PaperResponse,
+    PaperFigure,
     Section,
     SimulationParameter,
     SourceRef,
 )
+from app.services import equation_service
 from app.services.source_verifier import SourceIndex
 
 try:  # optional convenience; main.py may already load the environment
@@ -111,6 +114,12 @@ class _DraftSection(BaseModel):
     summary: str = ""
 
 
+class _DraftSymbol(BaseModel):
+    symbol: str = ""
+    meaning: str = ""
+    quote: str = ""  # candidate verbatim definition sentence from the paper
+
+
 class _DraftMethodology(BaseModel):
     problem_formulation: str = ""
     core_equation_or_rule: str = ""
@@ -120,6 +129,9 @@ class _DraftMethodology(BaseModel):
     problem_quote: str = ""
     equation_quote: str = ""
     assumption_quotes: List[str] = Field(default_factory=list)
+    # Feature 12: optional LaTeX plus the equation's symbols with candidate definitions.
+    equation_latex: str = ""
+    symbols: List["_DraftSymbol"] = Field(default_factory=list)
 
 
 class _DraftParam(BaseModel):
@@ -196,6 +208,8 @@ _LLM_SCHEMA: Dict[str, Any] = _obj(
                 "problem_quote": _STR,
                 "equation_quote": _STR,
                 "assumption_quotes": _arr(_STR),
+                "equation_latex": _STR,
+                "symbols": _arr(_obj({"symbol": _STR, "meaning": _STR, "quote": _STR})),
             }
         ),
         "interactive_config": _obj(
@@ -278,6 +292,7 @@ section_index shown in its header. Each summary is 1-3 plain sentences.
 (broken hyphenation, stray page headers).
 - "methodology.core_equation_or_rule": the central equation, update rule or \
 decision rule, written compactly in plain text/Unicode (e.g. "w <- w - a * grad L(w)").
+- "methodology.equation_latex": the same equation as KaTeX-compatible LaTeX (no macros or environments), or empty. "methodology.symbols": up to 8 symbols of that equation. "meaning" and "quote" are filled ONLY when the paper itself defines the symbol: quote is that defining sentence copied word for word. If the paper does not define a symbol, give it empty meaning and quote; never explain a symbol from general knowledge.
 - "interactive_config.parameters": 1 to 4 numeric parameters that genuinely \
 drive the paper's method (e.g. learning rate, noise level, regularisation). \
 name is snake_case. min < max, default within [min, max], step > 0 and much \
@@ -858,13 +873,25 @@ def _assemble(parsed: Dict[str, Any], paper_id: str, draft: _Draft) -> PaperResp
     def locate(quote: str) -> Optional[SourceRef]:
         return index.locate(quote) if (quote or "").strip() else None
 
+    equation_final = equation or fallback().methodology.core_equation_or_rule
+    equation_source = locate(equation_quote)
+    latex = equation_service.sanitize_latex(m.equation_latex) if equation else None
+    # Symbols are only explained for an equation that really comes from the paper.
+    symbols: List[EquationSymbol] = []
+    if equation_source is not None and equation_source.verified:
+        symbols = equation_service.sanitize_symbols(m.symbols, equation_final, latex, index)
+        if not symbols:
+            symbols = equation_service.extract_symbols(equation_final, parsed, index)
+
     methodology = Methodology(
         problem_formulation=problem or fallback().methodology.problem_formulation,
-        core_equation_or_rule=equation or fallback().methodology.core_equation_or_rule,
+        core_equation_or_rule=equation_final,
         assumptions=[a for a, _ in pairs],
         problem_source=locate(problem_quote),
-        equation_source=locate(equation_quote),
+        equation_source=equation_source,
         assumption_sources=[locate(q) for _, q in pairs],
+        equation_latex=latex,
+        symbols=symbols,
     )
 
     cfg = draft.interactive_config
@@ -949,6 +976,17 @@ def summarize_section(parsed: Dict[str, Any], idx: int) -> Tuple[str, Source]:
     return _run_section_sync(provider, parsed, idx), "llm"
 
 
+def _figures_from(parsed: Dict[str, Any]) -> List[PaperFigure]:
+    """Figure metadata saved at upload time (images are served separately)."""
+    out: List[PaperFigure] = []
+    for raw in parsed.get("figures") or []:
+        try:
+            out.append(PaperFigure.model_validate(raw))
+        except Exception:  # a bad stored entry is skipped, never fatal
+            continue
+    return out
+
+
 def finalize_paper(
     parsed: Dict[str, Any], paper_id: str, summaries: Dict[int, str]
 ) -> Tuple[PaperResponse, Source]:
@@ -977,6 +1015,7 @@ def finalize_paper(
     from . import visual_service  # local import: visual_service imports this module
 
     response.visuals = visual_service.build_visuals(parsed)
+    response.figures = _figures_from(parsed)
     return response, source  # type: ignore[return-value]
 
 

@@ -355,3 +355,61 @@ test("reduced motion: auto-play is off but stepping works", async ({ page }) => 
   await visual.getByRole("button", { name: "Next step" }).click();
   await expect(visual.locator('[data-active="true"]')).toHaveAttribute("data-node", "loss");
 });
+
+test("figures and tables from the PDF appear in their section with captions", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "figures_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+
+  const figures = page.getByTestId("paper-figure");
+  await expect(figures).toHaveCount(3);
+  const results = page.locator("#section-3");
+  const first = results.getByTestId("paper-figure").first();
+  await expect(first).toContainText("Figure 1. Loss versus iteration for three step sizes.");
+  await expect(first).toContainText("(page 4)");
+  await expect(results.locator('[data-kind="table"]')).toContainText("Table 1. Final loss by step size.");
+
+  // The image really loads from the API.
+  const img = first.getByRole("img");
+  await expect(img).toHaveAccessibleName(/Figure 1: Loss versus iteration/);
+  await expect
+    .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+    .toBe(true);
+});
+
+test("a paper without figures shows none", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "long_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByTestId("paper-figure")).toHaveCount(0);
+});
+
+test("equation explorer: defined symbols cite the paper, undefined ones say so", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "figures_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+
+  const explorer = page.getByTestId("equation-explorer");
+  await explorer.locator('[data-symbol-chip="a"]').hover();
+  await expect(page.getByTestId("symbol-details")).toContainText("learning rate");
+  await expect(page.getByTestId("symbol-details")).toContainText("Source · p. 3");
+
+  await explorer.locator('[data-symbol-chip="g"]').focus();
+  await expect(page.getByTestId("symbol-details")).toContainText("Not defined in the paper.");
+});
+
+test("hovering a symbol in the typeset demo equation shows its definition", async ({ page }) => {
+  await page.goto("/paper/demo-gradient-descent");
+  await expect(page.getByTestId("equation-math").locator(".katex")).toBeVisible();
+  await page.locator('.katex-html [data-symbol="α"]').first().hover();
+  await expect(page.getByTestId("symbol-details")).toContainText("the learning rate");
+  await page.locator('.katex-html [data-symbol="σ"]').first().focus();
+  await expect(page.getByTestId("symbol-details")).toContainText("Not defined in the paper.");
+});

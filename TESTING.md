@@ -4,13 +4,13 @@ How Paper2Interactive is tested, how to run it, and the latest results. Commands
 
 ## Latest results
 
-Run on **2026-11-30** against commit `6ebb26f` plus the uncommitted feature 11 changes. Numbers are copied from the tools' own output.
+Run on **2026-11-30** against commit `747e16f` plus the uncommitted feature 12 changes. Numbers are copied from the tools' own output.
 
 | Layer | Tool | Command (from) | Tests | Result | Time |
 | --- | --- | --- | --- | --- | --- |
-| Backend | pytest | `.\venv\Scripts\python -m pytest` (`backend/`) | 174 | all passed | 28.4 s |
-| Frontend | Vitest | `npm test` (`frontend/`) | 202 in 19 files | all passed | 6.4 s |
-| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 16 | all passed | 45.5 s |
+| Backend | pytest | `.\venv\Scripts\python -m pytest` (`backend/`) | 213 | all passed | 115.2 s |
+| Frontend | Vitest | `npm test` (`frontend/`) | 223 in 20 files | all passed | 7.3 s |
+| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 20 | all passed | 1.3 min |
 | Lint | ESLint | `npm run lint` (`frontend/`) | n/a | **2 errors** (see Known gaps) | n/a |
 
 The e2e run used Playwright's own servers: a production build of the frontend, and a backend with the LLM keys blanked (mock path), a throwaway SQLite file and `S2_ENABLED=0`. Nothing was reused from a dev server.
@@ -65,9 +65,11 @@ npx playwright install chromium
 | `test_analytics.py` | 18 | Quiz bank generation and grounding, disjoint pre/post halves, LLM question sanitising and fallback, mock and LLM grading, analytics rollup, the quiz/explain/analytics endpoints, persistence and cascade delete |
 | `test_compare.py` | 10 | Facet grounding, missing facets are `null`, LLM quotes verified or dropped, caching (no rebuild on the second request), 2- and 3-paper responses in order, 422/404/409, cascade |
 | `test_visuals.py` | 22 | Visual-explanation sanitiser (dangling/duplicate edges, oversize, unknown kind, timeline and before/after rules, unverified quotes), the labelled outline-only mock path (never from page chunks, needs 3 headings), LLM seam and failure give no diagram, old stored papers still load, API result |
+| `test_figures.py` | 14 | Figure/table/uncaptioned-image extraction with captions, pages and sections, no figures for plain papers, a caption with nothing beside it or body text mentioning a figure is not a figure, garbage input and render errors give none, count cap, image endpoint (PNG, 404s), cascade delete, extraction failure never fails the upload |
+| `test_equations.py` | 25 | LaTeX sanitising (links, macros, includes, unbalanced, oversize), symbol detection, meanings only from verified paper sentences, undefined symbols have no meaning or source, no symbols for an equation that is not from the paper, LLM symbol sanitising, LaTeX and symbols flow into the paper, old data still loads |
 | `test_similar.py` | 23 | Response parsing (drops unusable and unsafe-link items), title matching, `unmatched` vs `unavailable`, HTTP layer (timeouts, 429, 500, bad JSON, 404), API-key header, cache lifetimes, switched-off mode, network guard |
 
-### Frontend (Vitest + React Testing Library, 202 tests in 19 files, beside the sources)
+### Frontend (Vitest + React Testing Library, 223 tests in 20 files, beside the sources)
 
 | File | Tests | Covers |
 | --- | --- | --- |
@@ -83,6 +85,7 @@ npx playwright install chromium
 | `src/lib/animation/animation.test.ts` | 17 | Stepper reducer (clamping, auto-stop, play-from-end, speed, determinism), fake-timer auto-play/pause/speed, reduced motion never auto-plays, frame sampling keeps both ends, flow-step ordering (edge order, cycles, per-step source, non-animated kinds and the outline) |
 | `src/components/VisualAnimation.test.tsx` | 7 | Diagram stepping: static until used, node/edge states, flow dot, sourced caption, unverified/no-source labels, auto-play, reduced motion, keyboard use, no controls for non-flow kinds or the outline |
 | `src/components/TrainingAnimation.test.tsx` | 11 | Model trajectories (length, last frame equals the final fit, finite when diverging) and the training player on all three models: final view until used, stepping, play to the final iteration, restart, slider reset, reduced motion |
+| `src/components/Equation.test.tsx` | 21 | KaTeX rendering and fallbacks (invalid LaTeX, prose, blocked links), the equation explorer (hover, focus, keyboard, chips, undefined and unverified symbols, most recent interaction wins), the demo equation, figure cards (image URL, caption, page, alt text, placement in the section, none when absent) |
 | `src/components/PaperViewer.test.tsx` | 11 | Sections, source chips, click-to-highlight, unverified sources |
 | `src/components/ProcessingProgress.test.tsx` | 3 | Per-section status and retry |
 | `src/components/InteractiveDemo.test.tsx` | 24 | The quadratic stand-in (regimes, reset, noise) and the data-model demo (live updates, deterministic samples), fallback to the generic model, assumptions and limitations, equation source |
@@ -91,7 +94,7 @@ npx playwright install chromium
 | `src/components/ComparisonTable.test.tsx` | 4 | Aligned rows for 2 and 3 papers, "Not stated in paper", source chips |
 | `src/components/SimilarPapers.test.tsx` | 6 | Suggestions, loading, unmatched, unavailable, request failure, empty |
 
-### End-to-end (Playwright, 16 scenarios in `frontend/e2e/reader.spec.ts`)
+### End-to-end (Playwright, 20 scenarios in `frontend/e2e/reader.spec.ts`)
 
 1. Upload a paper, reader loads with sections and simulation, and survives a reload.
 2. Clicking a source chip highlights the cited sentence on its page.
@@ -109,6 +112,10 @@ npx playwright install chromium
 14. Stepping the demo diagram advances the caption and the highlighted node.
 15. Training animation: play reaches the final result, restart, and a slider returns to the final view.
 16. Reduced motion: auto-play is off but stepping works.
+17. Figures and tables from the PDF appear in their section with captions, and the image loads.
+18. A paper without figures shows none.
+19. Equation explorer: defined symbols cite the paper, undefined ones say so.
+20. Hovering a symbol in the typeset demo equation shows its definition.
 
 ## Fixtures
 
@@ -117,6 +124,7 @@ PDFs in `tests/fixtures/`, shared by backend tests and Playwright. They are gene
 | File | Pages | Purpose |
 | --- | --- | --- |
 | `long_paper.pdf` | 7 | Real headings, an equation, a conclusion and references; the main happy-path fixture |
+| `figures_paper.pdf` | 5 | Like the five-page paper plus a sentence defining two symbols (page 3), a vector figure with a caption and a ruled table with a caption (page 4), and an uncaptioned embedded image (page 5) |
 | `five_page_paper.pdf` | 5 | Boundary: exactly the minimum, accepted |
 | `four_page_paper.pdf` | 4 | Rejected by the minimum-page check |
 | `short_paper.pdf` | 2 | Rejected by the minimum-page check |

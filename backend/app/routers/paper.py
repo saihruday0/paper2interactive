@@ -21,7 +21,7 @@ from fastapi.concurrency import run_in_threadpool
 from app import db
 from app.schemas import PaperData as PaperResponse
 from app.schemas import PaperProgress, PaperSummary
-from app.services import processor
+from app.services import figure_service, processor
 from app.services.pdf_parser import PDFParseError, count_pages, extract_paper_structure
 
 logger = logging.getLogger(__name__)
@@ -120,9 +120,15 @@ async def upload_paper(
         detail = " ".join(parsed.get("warnings") or []) or "No extractable text found."
         raise HTTPException(status_code=422, detail=detail)
 
+    # Figures and tables are a bonus: extraction never fails an upload.
+    figures, figure_images = await run_in_threadpool(
+        figure_service.extract_figures, pdf_bytes, parsed
+    )
+    parsed["figures"] = figures
+
     paper_id = uuid.uuid4().hex
     try:
-        await run_in_threadpool(db.create_paper, paper_id, parsed)
+        await run_in_threadpool(db.create_paper, paper_id, parsed, figure_images)
     except Exception as exc:
         logger.exception("Could not store paper")
         raise HTTPException(status_code=500, detail="Failed to store paper.") from exc
@@ -156,6 +162,19 @@ async def retry_section(
         )
     background_tasks.add_task(processor.process_paper, paper_id)
     return await _progress_or_404(paper_id)
+
+
+@router.get("/{paper_id}/figures/{figure_id}")
+async def get_figure(paper_id: str, figure_id: int) -> Response:
+    """PNG of one extracted figure or table."""
+    data = await run_in_threadpool(db.get_figure_image, paper_id, figure_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="Figure not found.")
+    return Response(
+        content=data,
+        media_type="image/png",
+        headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.delete("/{paper_id}", status_code=204)

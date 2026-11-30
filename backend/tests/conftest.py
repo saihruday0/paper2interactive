@@ -62,3 +62,8 @@ def four_page_pdf() -> bytes:
 @pytest.fixture
 def fixtures_dir() -> Path:
     return FIXTURES
+
+
+@pytest.fixture
+def figures_pdf() -> bytes:
+    return (FIXTURES / "figures_paper.pdf").read_bytes()

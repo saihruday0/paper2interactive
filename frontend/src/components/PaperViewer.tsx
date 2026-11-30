@@ -14,6 +14,8 @@ import { splitByQuote } from '@/lib/highlight';
 import { validateModelSpec } from '@/lib/models/spec';
 import ConceptDiagram from './ConceptDiagram';
 import VisualExplanation from './VisualExplanation';
+import Equation from './Equation';
+import FigureCard from './FigureCard';
 import { validateVisuals } from '@/lib/visuals/validate';
 import { SourceChip, SourceContext } from './SourceChip';
 import type { PaperResponse, PaperSection, SourceRef } from '@/types/paper';
@@ -550,9 +552,11 @@ export default function PaperViewer({
                 <h3 className="mb-2 text-sm font-medium text-neutral-600">
                   Core equation or rule
                 </h3>
-                <pre className="overflow-x-auto rounded-lg border border-neutral-200/80 bg-white p-4 font-mono text-sm leading-relaxed text-neutral-900">
-                  <code>{methodology.core_equation_or_rule}</code>
-                </pre>
+                <Equation
+                  text={methodology.core_equation_or_rule}
+                  latex={methodology.equation_latex}
+                  symbols={methodology.symbols}
+                />
                 <div className="mt-2">
                   <SourceChip source={methodology.equation_source} />
                 </div>
@@ -625,6 +629,11 @@ export default function PaperViewer({
                         .filter((d) => d.section_index === i)
                         .map((d, k) => (
                           <ConceptDiagram key={`${d.kind}-${k}`} diagram={d} />
+                        ))}
+                      {(paper.figures ?? [])
+                        .filter((f) => f.section_index === i)
+                        .map((f) => (
+                          <FigureCard key={f.id} paperId={paper.paper_id} figure={f} />
                         ))}
                       {visuals
                         .filter((v) => v.section_index === i)

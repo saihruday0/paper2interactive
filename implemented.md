@@ -1,6 +1,6 @@
 # What was implemented, and how it differs from the plan
 
-This compares what was built against the original feature list in `ROADMAP.md`. For each feature it says what you can now do, and where the result differs from, adds to, or narrows what was asked. Features are in build order. Features 1 to 11 are done; features 12 to 16 have not been started.
+This compares what was built against the original feature list in `ROADMAP.md`. For each feature it says what you can now do, and where the result differs from, adds to, or narrows what was asked. Features are in build order. Features 1 to 12 are done; features 13 to 16 have not been started.
 
 **Test status at the end of feature 9:** all backend, frontend and end-to-end tests pass (152, 141 and 10). Lint still reports two errors on the home page that predate this work.
 
@@ -139,6 +139,20 @@ This compares what was built against the original feature list in `ROADMAP.md`. 
 - **Long runs are shown as at most 100 frames** (for example every second iteration of 200); the first and last iterations are always included.
 - **Reduced motion:** with that system setting, Play and speed are disabled and there are no transitions; Previous and Next still work.
 - Frontend only: the backend and the stored papers are unchanged.
+
+---
+
+## 12. The paper's own figures, tables and equations: done
+
+**What you get.** Figures and tables from the PDF now appear in the reader, inside the section where they sit, as images with the paper's own caption and page number. The core equation is typeset with KaTeX. Under it is an equation explorer: hover, focus or click a symbol (in the equation or in the symbol list) to see what it means and a source chip to the sentence where the paper defines it. A symbol the paper does not define says "Not defined in the paper."
+
+**How it differs from the plan.**
+- **Figures need a caption.** A figure or table is only shown when a "Figure N." or "Table N:" caption sits right beside it, so page decoration and stray lines aren't mistaken for figures. The one exception is a large embedded image with no caption, which is shown without a label. Tables are shown as pictures of the table, not as editable data.
+- **Papers uploaded before this feature have no figures or symbols**; re-upload to get them.
+- **Symbols need real definitions.** Meanings come only from a sentence found word for word in the PDF (patterns like "a is the learning rate"). Without an API key that is the only source, so many symbols will read "not defined". The explorer only appears when the equation itself has a verified source in the paper.
+- **Prose is not typeset as math.** If the extracted "equation" is really a sentence (common without an API key), it is shown as plain text, since typesetting a sentence as math would run the words together. Invalid LaTeX also falls back to plain text, and links or macros in LaTeX are rejected.
+- Equation LaTeX from the AI is optional; without it, only formula-looking text is typeset.
+- The new dependency is `katex` (plus its type definitions) in the frontend.
 
 ---
 
