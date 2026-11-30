@@ -4,13 +4,13 @@ How Paper2Interactive is tested, how to run it, and the latest results. Commands
 
 ## Latest results
 
-Run on **2026-11-29** against commit `2b147e4` plus the build fix described under [Known gaps](#known-gaps). Numbers are copied from the tools' own output.
+Run on **2026-11-30** against commit `fcac39d` plus the uncommitted feature 10 changes. Numbers are copied from the tools' own output.
 
 | Layer | Tool | Command (from) | Tests | Result | Time |
 | --- | --- | --- | --- | --- | --- |
-| Backend | pytest | `.\venv\Scripts\python -m pytest` (`backend/`) | 152 | all passed | 16.0 s |
-| Frontend | Vitest | `npm test` (`frontend/`) | 141 in 14 files | all passed | 7.1 s |
-| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 10 | all passed | 42.6 s |
+| Backend | pytest | `.\venv\Scripts\python -m pytest` (`backend/`) | 174 | all passed | 28.4 s |
+| Frontend | Vitest | `npm test` (`frontend/`) | 167 in 16 files | all passed | 6.3 s |
+| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 13 | all passed | 48.0 s |
 | Lint | ESLint | `npm run lint` (`frontend/`) | n/a | **2 errors** (see Known gaps) | n/a |
 
 The e2e run used Playwright's own servers: a production build of the frontend, and a backend with the LLM keys blanked (mock path), a throwaway SQLite file and `S2_ENABLED=0`. Nothing was reused from a dev server.
@@ -64,9 +64,10 @@ npx playwright install chromium
 | `test_model_spec.py` | 27 | Model-spec validation and fallbacks, parameter roles, model-type selection, diagrams, LLM spec sanitising |
 | `test_analytics.py` | 18 | Quiz bank generation and grounding, disjoint pre/post halves, LLM question sanitising and fallback, mock and LLM grading, analytics rollup, the quiz/explain/analytics endpoints, persistence and cascade delete |
 | `test_compare.py` | 10 | Facet grounding, missing facets are `null`, LLM quotes verified or dropped, caching (no rebuild on the second request), 2- and 3-paper responses in order, 422/404/409, cascade |
+| `test_visuals.py` | 22 | Visual-explanation sanitiser (dangling/duplicate edges, oversize, unknown kind, timeline and before/after rules, unverified quotes), the labelled outline-only mock path (never from page chunks, needs 3 headings), LLM seam and failure give no diagram, old stored papers still load, API result |
 | `test_similar.py` | 23 | Response parsing (drops unusable and unsafe-link items), title matching, `unmatched` vs `unavailable`, HTTP layer (timeouts, 429, 500, bad JSON, 404), API-key header, cache lifetimes, switched-off mode, network guard |
 
-### Frontend (Vitest + React Testing Library, 141 tests in 14 files, beside the sources)
+### Frontend (Vitest + React Testing Library, 167 tests in 16 files, beside the sources)
 
 | File | Tests | Covers |
 | --- | --- | --- |
@@ -77,6 +78,8 @@ npx playwright install chromium
 | `src/app/paper/[id]/page.test.tsx` | 3 | Reader page: polling while processing, then the reader; retry flow |
 | `src/components/FileUpload.test.tsx` | 13 | Rejects non-PDF, empty and over-25 MB files client-side, single upload and redirect, batch uploads (independent errors, at most 3 at once) |
 | `src/components/PaperLibrary.test.tsx` | 10 | Rows, progress, delete with confirmation, compare selection (needs 2, ready papers only, cap of 4) |
+| `src/lib/visuals/visuals.test.ts` | 15 | Visual validation (kinds, size, dangling edges, section clamp), deterministic non-overlapping layout per kind, edge endpoints, label wrapping |
+| `src/components/VisualExplanation.test.tsx` | 11 | SVG per diagram kind with alt text and caption, the outline label, verified and unverified node chips, the demo diagram and chip-to-quote in the reader, nothing rendered when there are no (or invalid) visuals, a grep for `eval`/`Function`/`dangerouslySetInnerHTML` |
 | `src/components/PaperViewer.test.tsx` | 11 | Sections, source chips, click-to-highlight, unverified sources |
 | `src/components/ProcessingProgress.test.tsx` | 3 | Per-section status and retry |
 | `src/components/InteractiveDemo.test.tsx` | 24 | The quadratic stand-in (regimes, reset, noise) and the data-model demo (live updates, deterministic samples), fallback to the generic model, assumptions and limitations, equation source |
@@ -85,7 +88,7 @@ npx playwright install chromium
 | `src/components/ComparisonTable.test.tsx` | 4 | Aligned rows for 2 and 3 papers, "Not stated in paper", source chips |
 | `src/components/SimilarPapers.test.tsx` | 6 | Suggestions, loading, unmatched, unavailable, request failure, empty |
 
-### End-to-end (Playwright, 10 scenarios in `frontend/e2e/reader.spec.ts`)
+### End-to-end (Playwright, 13 scenarios in `frontend/e2e/reader.spec.ts`)
 
 1. Upload a paper, reader loads with sections and simulation, and survives a reload.
 2. Clicking a source chip highlights the cited sentence on its page.
@@ -97,6 +100,9 @@ npx playwright install chromium
 8. Pre quiz, post quiz and explain-it-back feed the understanding dashboard.
 9. Compare: select papers in the library and see aligned facets with sources (2 and 3 papers).
 10. Similar papers: suggestions render, and an outage leaves the reader untouched.
+11. An uploaded paper shows the labelled section outline and a node chip opens its source.
+12. A paper with no diagram shows none, not a placeholder.
+13. The demo paper shows its sourced pipeline diagram.
 
 ## Fixtures
 

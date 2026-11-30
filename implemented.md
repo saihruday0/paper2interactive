@@ -1,6 +1,6 @@
 # What was implemented, and how it differs from the plan
 
-This compares what was built against the original feature list in `ROADMAP.md`. For each feature it says what you can now do, and where the result differs from, adds to, or narrows what was asked. Features are in build order. Features 1 to 9 are done; features 10 to 16 have not been started.
+This compares what was built against the original feature list in `ROADMAP.md`. For each feature it says what you can now do, and where the result differs from, adds to, or narrows what was asked. Features are in build order. Features 1 to 10 are done; features 11 to 16 have not been started.
 
 **Test status at the end of feature 9:** all backend, frontend and end-to-end tests pass (152, 141 and 10). Lint still reports two errors on the home page that predate this work.
 
@@ -113,6 +113,19 @@ This compares what was built against the original feature list in `ROADMAP.md`. 
 - **Only the latest run is recorded**, not a history of earlier counts; the project history already has that.
 - **The report states honestly what is not covered**: no automatic checks on every change, real AI providers are never called in tests (by design), the Semantic Scholar service is only tested against fake responses, and only one browser is used. It also records that the code-style check still fails with 2 errors on the home page. That was reported rather than fixed, since it's unrelated to the report.
 - The end-to-end notes warn that the test tool reuses any server already running on the usual ports, which is what hid the build bug.
+
+---
+
+## 10. Universal visual explanations: done
+
+**What you get.** Each processed paper can carry diagrams that work for any subject: a pipeline, architecture block diagram, concept map, timeline or before/after comparison. The AI only describes them as plain data (boxes, arrows, labels, a supporting quote per box); the app checks the data and draws it. Every box has a source chip, and a quote that can't be found word for word in the PDF is shown as "Unverified source". If nothing fits, or the data fails the checks, the reader shows no diagram at all.
+
+**How it differs from the plan.**
+- **Without an API key** the only diagram is a pipeline of the paper's own section headings, titled "Paper outline (from section headings)" with a note that it is structure, not the paper's method. It appears only when real headings were found (at least three, not page chunks), and each box cites its section. No method steps are invented.
+- **Papers uploaded before this feature get no diagram**; re-upload to get one. (Generating on first view was considered and not chosen.)
+- **Clicking the boxes in the picture itself does nothing**; the source chips sit in a list under each diagram, which also works with a keyboard and screen reader.
+- The demo paper has one hand-written sourced pipeline so it still works without a backend.
+- Real AI output is tested only through a fake provider call; it has not been tried against a live key yet (the quality pass, feature 15, covers that).
 
 ---
 

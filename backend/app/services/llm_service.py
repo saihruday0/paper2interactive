@@ -973,7 +973,11 @@ def finalize_paper(
     draft.sections = [
         _DraftSection(section_index=i, summary=s) for i, s in summaries.items()
     ]
-    return _assemble(parsed, paper_id, draft), source  # type: ignore[return-value]
+    response = _assemble(parsed, paper_id, draft)
+    from . import visual_service  # local import: visual_service imports this module
+
+    response.visuals = visual_service.build_visuals(parsed)
+    return response, source  # type: ignore[return-value]
 
 
 async def build_paper_response(

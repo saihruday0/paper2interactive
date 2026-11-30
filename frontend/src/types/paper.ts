@@ -101,6 +101,41 @@ export interface InteractiveConfig {
   model_spec?: ModelSpec | null;
 }
 
+export type VisualKind =
+  | "pipeline"
+  | "architecture"
+  | "concept_map"
+  | "timeline"
+  | "before_after";
+
+export interface VisualNode {
+  id: string;
+  label: string;
+  detail?: string | null;
+  /** Layer (architecture), time label (timeline) or before/after. */
+  group?: string | null;
+  source?: SourceRef | null;
+}
+
+export interface VisualEdge {
+  from_id: string;
+  to_id: string;
+  label?: string | null;
+}
+
+/** Mirrors schemas.VisualExplanation: data only, rendered as SVG, never executed. */
+export interface VisualExplanation {
+  kind: VisualKind;
+  title: string;
+  caption: string;
+  alt_text: string;
+  section_index: number;
+  /** "outline" = built from section headings, not the paper's method. */
+  origin: "llm" | "outline";
+  nodes: VisualNode[];
+  edges: VisualEdge[];
+}
+
 export interface PaperResponse {
   paper_id: string;
   title: string;
@@ -109,6 +144,8 @@ export interface PaperResponse {
   sections: PaperSection[];
   methodology: Methodology;
   interactive_config: InteractiveConfig;
+  /** Absent on papers stored before feature 10; empty when no diagram fits. */
+  visuals?: VisualExplanation[];
 }
 export type SectionStatus = "pending" | "running" | "done" | "failed";
 export type PaperStatus = "processing" | "complete" | "failed";

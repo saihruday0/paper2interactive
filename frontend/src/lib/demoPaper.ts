@@ -111,6 +111,64 @@ export const DEMO_PAPER: PaperResponse = {
       },
     ],
   },
+  visuals: [
+    {
+      kind: "pipeline",
+      title: "One gradient-descent step",
+      caption: "The update loop the paper analyses, one step at a time.",
+      alt_text:
+        "Flow from the least-squares objective, to its gradient, to the weight update, to the loss check.",
+      section_index: 2,
+      origin: "llm",
+      nodes: [
+        {
+          id: "loss",
+          label: "Least-squares loss",
+          source: {
+            page_number: 2,
+            quote: "Given data (X, y), we minimize L(w) = (1/2n)‖Xw − y‖².",
+            section_index: 1,
+            verified: true,
+          },
+        },
+        {
+          id: "grad",
+          label: "Compute gradient",
+          source: {
+            page_number: 2,
+            quote: "The gradient is ∇L(w) = (1/n)Xᵀ(Xw − y)",
+            section_index: 1,
+            verified: true,
+          },
+        },
+        {
+          id: "update",
+          label: "Update weights",
+          source: {
+            page_number: 4,
+            quote: "With update w ← w − α∇L(w)",
+            section_index: 2,
+            verified: true,
+          },
+        },
+        {
+          id: "check",
+          label: "Loss shrinks if α is small enough",
+          source: {
+            page_number: 6,
+            quote: "Loss decreases monotonically below the threshold",
+            section_index: 3,
+            verified: true,
+          },
+        },
+      ],
+      edges: [
+        { from_id: "loss", to_id: "grad" },
+        { from_id: "grad", to_id: "update" },
+        { from_id: "update", to_id: "check" },
+      ],
+    },
+  ],
   interactive_config: {
     simulation_type: "parameter_sweep",
     title: "Learning Rate & Loss Exploration",

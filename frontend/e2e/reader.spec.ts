@@ -262,3 +262,45 @@ test("similar papers: suggestions render, and an outage leaves the reader untouc
   await expect(link).toHaveAttribute("href", "https://www.semanticscholar.org/paper/r1");
   await expect(link).toHaveAttribute("target", "_blank");
 });
+
+test("uploaded paper shows the labelled section outline and a node chip opens its source", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "long_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+
+  const visual = page.getByTestId("visual-explanation");
+  await expect(visual).toHaveCount(1);
+  await expect(visual).toHaveAttribute("data-origin", "outline");
+  await expect(visual.getByText("Paper outline (from section headings)")).toBeVisible();
+  await expect(visual.getByText(/structure only, not the paper's method/i)).toBeVisible();
+  await expect(visual.getByRole("img")).toHaveAccessibleName(/section headings/i);
+
+  // The node list carries one source chip per heading; clicking one highlights its sentence.
+  await visual.getByRole("button", { name: /Locate source/ }).first().click();
+  await expect(page.getByTestId("source-text").first().locator("mark")).toBeVisible();
+});
+
+test("a paper with no diagram shows none, not a placeholder", async ({ page }) => {
+  await page.route(/\/api\/paper\/[0-9a-f]{32}$/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, visuals: [] } });
+  });
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "long_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByTestId("visual-explanation")).toHaveCount(0);
+});
+
+test("the demo paper shows its sourced pipeline diagram", async ({ page }) => {
+  await page.goto("/paper/demo-gradient-descent");
+  const visual = page.getByTestId("visual-explanation");
+  await expect(visual).toHaveAttribute("data-kind", "pipeline");
+  await expect(visual).toHaveAttribute("data-origin", "llm");
+  await expect(visual.getByText("One gradient-descent step")).toBeVisible();
+});

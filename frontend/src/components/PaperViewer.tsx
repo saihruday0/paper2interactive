@@ -13,6 +13,8 @@ import {
 import { splitByQuote } from '@/lib/highlight';
 import { validateModelSpec } from '@/lib/models/spec';
 import ConceptDiagram from './ConceptDiagram';
+import VisualExplanation from './VisualExplanation';
+import { validateVisuals } from '@/lib/visuals/validate';
 import { SourceChip, SourceContext } from './SourceChip';
 import type { PaperResponse, PaperSection, SourceRef } from '@/types/paper';
 
@@ -334,6 +336,12 @@ export default function PaperViewer({
     [paper],
   );
 
+  // Data-only diagrams (feature 10); malformed entries are dropped, none means none.
+  const visuals = useMemo(
+    () => validateVisuals(paper.visuals, paper.sections.length),
+    [paper],
+  );
+
   // Bring the highlighted sentence into view once the panel has rendered.
   useEffect(() => {
     if (!selected) return;
@@ -617,6 +625,11 @@ export default function PaperViewer({
                         .filter((d) => d.section_index === i)
                         .map((d, k) => (
                           <ConceptDiagram key={`${d.kind}-${k}`} diagram={d} />
+                        ))}
+                      {visuals
+                        .filter((v) => v.section_index === i)
+                        .map((v, k) => (
+                          <VisualExplanation key={`${v.kind}-${k}`} visual={v} />
                         ))}
                       {selected && selected.section_index === i && (
                         <SourceTextPanel

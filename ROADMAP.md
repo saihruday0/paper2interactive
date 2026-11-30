@@ -113,7 +113,7 @@ Suggest related papers using the free Semantic Scholar recommendations API.
 - `CLAUDE.md` and `COMMANDS.md` link to it and stay consistent with it.
 
 ## 10. Universal visual explanations
-**Status:** todo
+**Status:** done
 
 The LLM returns validated **data only** (never code, SVG or HTML) describing a diagram that works for any paper. React renders it as SVG.
 

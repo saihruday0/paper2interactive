@@ -110,6 +110,62 @@ class InteractiveConfig(BaseModel):
     model_spec: Optional[ModelSpec] = None
 
 
+# --- Universal visual explanations (feature 10) ------------------------------- #
+
+VisualKind = Literal["pipeline", "architecture", "concept_map", "timeline", "before_after"]
+VISUAL_KINDS = ("pipeline", "architecture", "concept_map", "timeline", "before_after")
+VisualOrigin = Literal["llm", "outline"]
+
+MAX_VISUALS = 3
+MAX_VISUAL_NODES = 12
+MAX_VISUAL_EDGES = 20
+MAX_NODE_LABEL = 40
+MAX_NODE_DETAIL = 160
+MAX_NODE_GROUP = 40
+OUTLINE_TITLE = "Paper outline (from section headings)"
+
+
+class VisualNode(BaseModel):
+    """One box/event. Plain text only; `group` is a layer, time label or before/after."""
+
+    id: str = Field(..., min_length=1, max_length=32)
+    label: str = Field(..., min_length=1, max_length=MAX_NODE_LABEL)
+    detail: Optional[str] = Field(default=None, max_length=MAX_NODE_DETAIL)
+    group: Optional[str] = Field(default=None, max_length=MAX_NODE_GROUP)
+    source: Optional[SourceRef] = None
+
+
+class VisualEdge(BaseModel):
+    from_id: str
+    to_id: str
+    label: Optional[str] = Field(default=None, max_length=MAX_NODE_LABEL)
+
+
+class VisualExplanation(BaseModel):
+    """Data-only diagram description. Rendered as SVG by the UI; never executed."""
+
+    kind: VisualKind
+    title: str = Field(..., min_length=1, max_length=120)
+    caption: str = Field(default="", max_length=300)
+    alt_text: str = Field(..., min_length=1, max_length=400)
+    section_index: int = Field(..., ge=0)
+    # "outline" = built from the parsed section headings, not the paper's method.
+    origin: VisualOrigin = "llm"
+    nodes: List[VisualNode] = Field(..., min_length=2, max_length=MAX_VISUAL_NODES)
+    edges: List[VisualEdge] = Field(default_factory=list, max_length=MAX_VISUAL_EDGES)
+
+    @model_validator(mode="after")
+    def validate_graph(self) -> "VisualExplanation":
+        ids = [n.id for n in self.nodes]
+        if len(set(ids)) != len(ids):
+            raise ValueError("node ids must be unique")
+        known = set(ids)
+        for e in self.edges:
+            if e.from_id not in known or e.to_id not in known:
+                raise ValueError("edge references an unknown node")
+        return self
+
+
 class PaperData(BaseModel):
     paper_id: str
     title: str
@@ -118,6 +174,8 @@ class PaperData(BaseModel):
     sections: List[Section] = Field(default_factory=list)
     methodology: Methodology
     interactive_config: InteractiveConfig
+    # Empty when no supported diagram fits the paper (never a placeholder).
+    visuals: List[VisualExplanation] = Field(default_factory=list)
 
 
 SectionStatus = Literal["pending", "running", "done", "failed"]

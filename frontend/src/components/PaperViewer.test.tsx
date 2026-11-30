@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import { DEMO_PAPER } from "@/lib/demoPaper";
 import PaperViewer from "./PaperViewer";
 
+// The demo diagram adds its own source chips; chip-counting tests use a paper without it.
+const NO_VISUALS = { ...DEMO_PAPER, visuals: [] };
+
 describe("PaperViewer", () => {
   it("renders title, authors, abstract and every section", () => {
     render(<PaperViewer paper={DEMO_PAPER} />);
@@ -65,7 +68,7 @@ describe("PaperViewer", () => {
 
   describe("source traceability", () => {
     it("highlights the exact source sentence in the section when a source chip is clicked", () => {
-      render(<PaperViewer paper={DEMO_PAPER} />);
+      render(<PaperViewer paper={NO_VISUALS} />);
       expect(screen.queryByTestId("source-text")).toBeNull();
 
       const section = document.getElementById("section-2")!;
@@ -82,7 +85,7 @@ describe("PaperViewer", () => {
     });
 
     it("moves the highlight when another source is picked and clears on request", () => {
-      render(<PaperViewer paper={DEMO_PAPER} />);
+      render(<PaperViewer paper={NO_VISUALS} />);
       fireEvent.click(
         within(document.getElementById("section-2")!).getByRole("button", {
           name: "Locate source (p. 4)",
@@ -123,6 +126,7 @@ describe("PaperViewer", () => {
     it("renders papers without any sources (older data) without chips", () => {
       const bare = {
         ...DEMO_PAPER,
+        visuals: [],
         sections: DEMO_PAPER.sections.map((s) => ({ ...s, source: undefined })),
         methodology: {
           ...DEMO_PAPER.methodology,
