@@ -1,6 +1,6 @@
 # What was implemented, and how it differs from the plan
 
-This compares what was built against the original feature list in `ROADMAP.md`. For each feature it says what you can now do, and where the result differs from, adds to, or narrows what was asked. Features are in build order. Features 1 to 9 are done; feature 10 has not been started.
+This compares what was built against the original feature list in `ROADMAP.md`. For each feature it says what you can now do, and where the result differs from, adds to, or narrows what was asked. Features are in build order. Features 1 to 9 are done; features 10 to 16 have not been started.
 
 **Test status at the end of feature 9:** all backend, frontend and end-to-end tests pass (152, 141 and 10). Lint still reports two errors on the home page that predate this work.
 
@@ -116,6 +116,6 @@ This compares what was built against the original feature list in `ROADMAP.md`. 
 
 ---
 
-## 10. Local model mode: not implemented
+## 16. Local model mode: not implemented
 
 Nothing has been started. The plan (a locally run Ollama model split into small single-purpose agents for sections, visuals, verification and quizzes, within an 8 GB graphics-card budget) is unchanged, and it remains last in the build order. Several earlier features were built with it in mind: every AI call goes through a small number of replaceable steps, each with an offline fallback and source checking, which should make adding a local provider mostly a matter of plugging in.

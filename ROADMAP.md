@@ -112,7 +112,72 @@ Suggest related papers using the free Semantic Scholar recommendations API.
 - Results are copied from an actual run made when the file is written, not estimated.
 - `CLAUDE.md` and `COMMANDS.md` link to it and stay consistent with it.
 
-## 10. Local model mode (last)
+## 10. Universal visual explanations
+**Status:** todo
+
+The LLM returns validated **data only** (never code, SVG or HTML) describing a diagram that works for any paper. React renders it as SVG.
+
+**Acceptance criteria**
+- Supported diagram types: `pipeline` (flowchart), `architecture` (block diagram), `concept_map`, `timeline`, `before_after` (comparison). Each is a strict Pydantic schema with bounded size (e.g. at most 12 nodes, labels capped in length); the frontend mirrors it in `types/paper.ts` and validates it before rendering.
+- Every node/edge/event carries an optional `SourceRef`, verified through `SourceIndex` like feature 4; unverified refs render as "Unverified source" and never as a verified chip.
+- Edges must reference existing node ids; invalid, oversized or unknown-type diagrams are dropped by the sanitizer.
+- If the paper does not fit any supported type, or validation fails, **no diagram is produced** and the UI shows nothing (or a short "No diagram for this paper" note), never a placeholder diagram. The mock path produces a diagram only when it can be derived from parsed headings/text; otherwise none.
+- Renderers are pure React/SVG with `alt_text` and a caption, in the light theme, with no `eval`/`Function` and no `dangerouslySetInnerHTML` (a test greps for these).
+- Tests: schema/sanitizer unit tests (valid, dangling edge, oversize, unknown type, unverified quote), mock-path test, Vitest render test per diagram type, a "no diagram" test, and a Playwright test that a diagram appears and a node's source chip opens the quote.
+
+## 11. Step-by-step animations
+**Status:** todo
+**Depends on:** 10
+
+**Acceptance criteria**
+- Pipeline and architecture diagrams animate data moving through them one step at a time, with play, pause, next, previous and restart controls, and a speed control.
+- Each step has a caption tied to a source sentence (a `SourceRef`); a step without a verified source is labelled as such.
+- Interactive models (`quadratic_gd`, `linear_regression`, `logistic_classification`) can animate their training process (parameter/loss moving per iteration) with the same controls; the final state matches the non-animated result for the same seed and parameters.
+- Animation state is a pure function of the step index (no hidden timers driving data), so stepping is deterministic and testable. `prefers-reduced-motion` disables auto-play and the user can still step manually.
+- Tests: Vitest for the step reducer and controls (fake timers), model-training frame equals final result, reduced-motion behaviour, and a Playwright test that stepping advances the caption and highlighted node.
+
+## 12. The paper's own figures, tables and equations
+**Status:** todo
+
+**Acceptance criteria**
+- `pdf_parser` extracts figures (embedded images and vector-drawing regions) and tables with PyMuPDF, with page number, bounding box and caption (found from "Figure N"/"Table N" text); images are stored per paper (size-capped) and served by an endpoint, and are deleted with the paper.
+- The reader shows each figure/table in the section where it appears, with its caption and page citation. Pages with nothing extractable show nothing; extraction failure never fails the upload.
+- Equations render with KaTeX (no raw HTML injection beyond KaTeX output; invalid LaTeX falls back to plain text, not a crash).
+- Equation explorer: hovering or focusing a symbol shows its meaning and where it is defined (`SourceRef`, verified via `SourceIndex`); symbols without a verified definition are shown as "not defined in paper", not guessed. Keyboard accessible.
+- Tests: fixture PDF with a known figure, table and caption (extend `make_fixtures.py`), extraction tests, cascade-delete test, KaTeX render and invalid-LaTeX Vitest tests, equation explorer hover/focus tests, and a Playwright test that a figure and its caption appear.
+
+## 13. Ask the paper
+**Status:** todo
+
+**Acceptance criteria**
+- A chat panel on the reader page: `POST /api/paper/{id}/ask` takes a question and returns an answer plus citations (`SourceRef` with page and quote).
+- Retrieval uses the parsed text; the LLM may only answer from the retrieved passages, and every citation is verified through `SourceIndex`. Unverified citations are dropped; an answer with no verified citation is replaced by the response "Not in the paper." (no guessing, no outside knowledge).
+- Mock path (no key) does deterministic keyword retrieval and returns the best matching sentences as the answer with citations, or "Not in the paper."
+- Clicking a citation scrolls to and highlights the source, as in feature 4. Question length and history are bounded; errors show inline.
+- Tests: endpoint tests for answered, unverifiable-citation and not-in-paper cases (patch a `_run_ask_sync` seam), input-bound tests, Vitest for the chat panel (loading, answer with citations, refusal, error), and a Playwright flow asking a question about the fixture paper.
+
+## 14. Prerequisites and level switch
+**Status:** todo
+
+**Acceptance criteria**
+- A prerequisites concept map (reusing the feature 10 `concept_map` schema) of what to know before reading, with a short explainer per concept. Concepts and explainers that come from the paper carry a verified `SourceRef`; background knowledge from the LLM is labelled "General background" and has no source chip.
+- A beginner / student / expert toggle changes summary depth: summaries are generated per level (lazily, cached in SQLite per paper and level), and the selected level persists in the browser. `student` equals the existing summaries, so existing papers keep working with no regeneration.
+- Grounding rules are unchanged at every level: `grounded_text` and page numbers come from the parser, and source refs are verified.
+- Mock path produces deterministic levels (e.g. beginner = shortest sentence-level summary, expert = fuller extract) without a key.
+- Tests: level cache and fallback tests, endpoint test per level, prerequisite schema/sanitizer tests, Vitest for the toggle and persistence, and a Playwright test that switching level changes the displayed summary.
+
+## 15. Quality pass
+**Status:** todo
+
+**Acceptance criteria**
+- The 2 current `npm run lint` errors are fixed and lint reports zero errors.
+- GitHub Actions workflow (`.github/workflows/ci.yml`) runs backend pytest, frontend lint, Vitest, build and Playwright e2e on push and pull request, with no API keys and no network-dependent tests, and installs Tesseract only if needed. The run passes on `main`.
+- The demo paper includes a quiz (questions, pre/post split, explain prompts) so `/paper/demo-gradient-descent/understanding` works with no backend; the `CLAUDE.md` note "The demo paper has no quiz" is removed.
+- `scripts/evaluate_papers.py` runs the full pipeline on 3 real papers from different fields using a real API key from env (refuses to run without one), and writes an evaluation report (e.g. `EVALUATION.md`) listing per paper: which sections got a verified source, which diagram type (if any) was produced or why none, what fell back to mock, any failures, and timings. The script and report are not run in CI; the PDFs are supplied locally and not committed unless licensed.
+- Tests: Vitest/pytest for the demo quiz, a unit test for the report generation using a mocked pipeline (no network), and CI itself passing.
+- `TESTING.md`, `CLAUDE.md` and `implemented.md` are updated to match.
+
+## 16. Local model mode (last)
 **Status:** todo
 **Target hardware:** laptop with RTX 4060 8 GB VRAM, 16 GB RAM.
 
