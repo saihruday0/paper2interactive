@@ -25,6 +25,8 @@ export interface LogisticInputs {
 export interface LogisticResult {
   points: LabeledPoint[];
   curve: { iter: number; loss: number }[];
+  /** Parameters after iteration 0..T (same length as `curve`), for animation. */
+  trajectory: { w1: number; w2: number; b: number }[];
   w1: number;
   w2: number;
   b: number;
@@ -73,6 +75,7 @@ export function runLogistic(inp: LogisticInputs): LogisticResult {
   let w2 = 0;
   let b = 0;
   const curve = [{ iter: 0, loss: lossOf(pts, w1, w2, b, lambda) }];
+  const trajectory = [{ w1, w2, b }];
   for (let t = 1; t <= T; t++) {
     let g1 = lambda * w1;
     let g2 = lambda * w2;
@@ -87,6 +90,7 @@ export function runLogistic(inp: LogisticInputs): LogisticResult {
     w2 -= inp.learningRate * g2;
     b -= inp.learningRate * gb;
     curve.push({ iter: t, loss: lossOf(pts, w1, w2, b, lambda) });
+    trajectory.push({ w1, w2, b });
   }
 
   let correct = 0;
@@ -101,5 +105,5 @@ export function runLogistic(inp: LogisticInputs): LogisticResult {
     ? "converged"
     : "converging";
 
-  return { points: pts, curve, w1, w2, b, finalLoss: last, accuracy: correct / n, status };
+  return { points: pts, curve, trajectory, w1, w2, b, finalLoss: last, accuracy: correct / n, status };
 }

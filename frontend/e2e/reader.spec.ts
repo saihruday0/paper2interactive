@@ -304,3 +304,54 @@ test("the demo paper shows its sourced pipeline diagram", async ({ page }) => {
   await expect(visual).toHaveAttribute("data-origin", "llm");
   await expect(visual.getByText("One gradient-descent step")).toBeVisible();
 });
+
+test("stepping the demo diagram advances the caption and the highlighted node", async ({ page }) => {
+  await page.goto("/paper/demo-gradient-descent");
+  const visual = page.getByTestId("visual-explanation");
+  await expect(page.getByTestId("step-caption")).toContainText(/press play or next/i);
+
+  await visual.getByRole("button", { name: "Next step" }).click();
+  await expect(visual.locator('[data-active="true"]')).toHaveAttribute("data-node", "loss");
+  await expect(page.getByTestId("step-caption")).toContainText("Least-squares loss");
+
+  await visual.getByRole("button", { name: "Next step" }).click();
+  await expect(visual.locator('[data-active="true"]')).toHaveAttribute("data-node", "grad");
+  await expect(page.getByTestId("step-caption")).toContainText("Compute gradient");
+  await expect(page.getByTestId("flow-dot")).toBeVisible();
+  await expect(page.getByTestId("animation-readout").first()).toHaveText("Step 2 of 4");
+});
+
+test("training animation: play reaches the final result, a slider resets it", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "long_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+
+  const player = page.getByTestId("training-player");
+  await expect(player).toHaveAttribute("data-engaged", "false");
+  const finalIter = await player.getAttribute("data-iteration");
+
+  await player.getByRole("button", { name: "Next frame" }).click();
+  await expect(player).toHaveAttribute("data-engaged", "true");
+  await expect(player).toHaveAttribute("data-iteration", "0");
+
+  await player.getByRole("combobox", { name: /speed/i }).selectOption("2");
+  await player.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(player).toHaveAttribute("data-iteration", finalIter!, { timeout: 15_000 });
+
+  await player.getByRole("button", { name: "Restart" }).click();
+  await expect(player).toHaveAttribute("data-iteration", "0");
+
+  await page.getByLabel("Learning Rate (α)").fill("0.2");
+  await expect(player).toHaveAttribute("data-engaged", "false");
+});
+
+test("reduced motion: auto-play is off but stepping works", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/paper/demo-gradient-descent");
+  const visual = page.getByTestId("visual-explanation");
+  await expect(visual.getByRole("button", { name: "Play", exact: true })).toBeDisabled();
+  await visual.getByRole("button", { name: "Next step" }).click();
+  await expect(visual.locator('[data-active="true"]')).toHaveAttribute("data-node", "loss");
+});

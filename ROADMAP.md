@@ -126,7 +126,7 @@ The LLM returns validated **data only** (never code, SVG or HTML) describing a d
 - Tests: schema/sanitizer unit tests (valid, dangling edge, oversize, unknown type, unverified quote), mock-path test, Vitest render test per diagram type, a "no diagram" test, and a Playwright test that a diagram appears and a node's source chip opens the quote.
 
 ## 11. Step-by-step animations
-**Status:** todo
+**Status:** done
 **Depends on:** 10
 
 **Acceptance criteria**

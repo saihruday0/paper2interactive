@@ -1,6 +1,6 @@
 # What was implemented, and how it differs from the plan
 
-This compares what was built against the original feature list in `ROADMAP.md`. For each feature it says what you can now do, and where the result differs from, adds to, or narrows what was asked. Features are in build order. Features 1 to 10 are done; features 11 to 16 have not been started.
+This compares what was built against the original feature list in `ROADMAP.md`. For each feature it says what you can now do, and where the result differs from, adds to, or narrows what was asked. Features are in build order. Features 1 to 11 are done; features 12 to 16 have not been started.
 
 **Test status at the end of feature 9:** all backend, frontend and end-to-end tests pass (152, 141 and 10). Lint still reports two errors on the home page that predate this work.
 
@@ -126,6 +126,19 @@ This compares what was built against the original feature list in `ROADMAP.md`. 
 - **Clicking the boxes in the picture itself does nothing**; the source chips sit in a list under each diagram, which also works with a keyboard and screen reader.
 - The demo paper has one hand-written sourced pipeline so it still works without a backend.
 - Real AI output is tested only through a fake provider call; it has not been tried against a live key yet (the quality pass, feature 15, covers that).
+
+---
+
+## 11. Step-by-step animations: done
+
+**What you get.** Pipeline and architecture diagrams can be walked one step at a time with Play, Pause, Previous, Next, Restart and a speed choice (0.5x, 1x, 2x). The current box and arrow are highlighted, a dot marks the arrow the data just travelled, and a caption names the step and shows the paper's own sentence with its source chip. Steps without a verified source say so. Each interactive model also has a "Watch it train" player: the fitted line, decision boundary or parameter curve moves iteration by iteration with a marker on the loss curve. The last frame is exactly the normal final result, and moving any slider returns to the final view.
+
+**How it differs from the plan.**
+- **Only pipelines and architectures animate.** Concept maps, timelines and before/after diagrams have no flow, so they stay static. The headings-only paper outline is deliberately not animated, so it can't look like a method pipeline.
+- **Diagrams and models start static** and show the final state until you use a control, so nothing moves on its own.
+- **Long runs are shown as at most 100 frames** (for example every second iteration of 200); the first and last iterations are always included.
+- **Reduced motion:** with that system setting, Play and speed are disabled and there are no transitions; Previous and Next still work.
+- Frontend only: the backend and the stored papers are unchanged.
 
 ---
 

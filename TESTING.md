@@ -4,13 +4,13 @@ How Paper2Interactive is tested, how to run it, and the latest results. Commands
 
 ## Latest results
 
-Run on **2026-11-30** against commit `fcac39d` plus the uncommitted feature 10 changes. Numbers are copied from the tools' own output.
+Run on **2026-11-30** against commit `6ebb26f` plus the uncommitted feature 11 changes. Numbers are copied from the tools' own output.
 
 | Layer | Tool | Command (from) | Tests | Result | Time |
 | --- | --- | --- | --- | --- | --- |
 | Backend | pytest | `.\venv\Scripts\python -m pytest` (`backend/`) | 174 | all passed | 28.4 s |
-| Frontend | Vitest | `npm test` (`frontend/`) | 167 in 16 files | all passed | 6.3 s |
-| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 13 | all passed | 48.0 s |
+| Frontend | Vitest | `npm test` (`frontend/`) | 202 in 19 files | all passed | 6.4 s |
+| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 16 | all passed | 45.5 s |
 | Lint | ESLint | `npm run lint` (`frontend/`) | n/a | **2 errors** (see Known gaps) | n/a |
 
 The e2e run used Playwright's own servers: a production build of the frontend, and a backend with the LLM keys blanked (mock path), a throwaway SQLite file and `S2_ENABLED=0`. Nothing was reused from a dev server.
@@ -67,7 +67,7 @@ npx playwright install chromium
 | `test_visuals.py` | 22 | Visual-explanation sanitiser (dangling/duplicate edges, oversize, unknown kind, timeline and before/after rules, unverified quotes), the labelled outline-only mock path (never from page chunks, needs 3 headings), LLM seam and failure give no diagram, old stored papers still load, API result |
 | `test_similar.py` | 23 | Response parsing (drops unusable and unsafe-link items), title matching, `unmatched` vs `unavailable`, HTTP layer (timeouts, 429, 500, bad JSON, 404), API-key header, cache lifetimes, switched-off mode, network guard |
 
-### Frontend (Vitest + React Testing Library, 167 tests in 16 files, beside the sources)
+### Frontend (Vitest + React Testing Library, 202 tests in 19 files, beside the sources)
 
 | File | Tests | Covers |
 | --- | --- | --- |
@@ -80,6 +80,9 @@ npx playwright install chromium
 | `src/components/PaperLibrary.test.tsx` | 10 | Rows, progress, delete with confirmation, compare selection (needs 2, ready papers only, cap of 4) |
 | `src/lib/visuals/visuals.test.ts` | 15 | Visual validation (kinds, size, dangling edges, section clamp), deterministic non-overlapping layout per kind, edge endpoints, label wrapping |
 | `src/components/VisualExplanation.test.tsx` | 11 | SVG per diagram kind with alt text and caption, the outline label, verified and unverified node chips, the demo diagram and chip-to-quote in the reader, nothing rendered when there are no (or invalid) visuals, a grep for `eval`/`Function`/`dangerouslySetInnerHTML` |
+| `src/lib/animation/animation.test.ts` | 17 | Stepper reducer (clamping, auto-stop, play-from-end, speed, determinism), fake-timer auto-play/pause/speed, reduced motion never auto-plays, frame sampling keeps both ends, flow-step ordering (edge order, cycles, per-step source, non-animated kinds and the outline) |
+| `src/components/VisualAnimation.test.tsx` | 7 | Diagram stepping: static until used, node/edge states, flow dot, sourced caption, unverified/no-source labels, auto-play, reduced motion, keyboard use, no controls for non-flow kinds or the outline |
+| `src/components/TrainingAnimation.test.tsx` | 11 | Model trajectories (length, last frame equals the final fit, finite when diverging) and the training player on all three models: final view until used, stepping, play to the final iteration, restart, slider reset, reduced motion |
 | `src/components/PaperViewer.test.tsx` | 11 | Sections, source chips, click-to-highlight, unverified sources |
 | `src/components/ProcessingProgress.test.tsx` | 3 | Per-section status and retry |
 | `src/components/InteractiveDemo.test.tsx` | 24 | The quadratic stand-in (regimes, reset, noise) and the data-model demo (live updates, deterministic samples), fallback to the generic model, assumptions and limitations, equation source |
@@ -88,7 +91,7 @@ npx playwright install chromium
 | `src/components/ComparisonTable.test.tsx` | 4 | Aligned rows for 2 and 3 papers, "Not stated in paper", source chips |
 | `src/components/SimilarPapers.test.tsx` | 6 | Suggestions, loading, unmatched, unavailable, request failure, empty |
 
-### End-to-end (Playwright, 13 scenarios in `frontend/e2e/reader.spec.ts`)
+### End-to-end (Playwright, 16 scenarios in `frontend/e2e/reader.spec.ts`)
 
 1. Upload a paper, reader loads with sections and simulation, and survives a reload.
 2. Clicking a source chip highlights the cited sentence on its page.
@@ -103,6 +106,9 @@ npx playwright install chromium
 11. An uploaded paper shows the labelled section outline and a node chip opens its source.
 12. A paper with no diagram shows none, not a placeholder.
 13. The demo paper shows its sourced pipeline diagram.
+14. Stepping the demo diagram advances the caption and the highlighted node.
+15. Training animation: play reaches the final result, restart, and a slider returns to the final view.
+16. Reduced motion: auto-play is off but stepping works.
 
 ## Fixtures
 

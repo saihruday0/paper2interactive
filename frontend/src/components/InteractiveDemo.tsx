@@ -14,6 +14,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -27,6 +28,7 @@ import {
   formatTick,
 } from '@/lib/models/format';
 import { gaussian, mulberry32 } from '@/lib/models/rng';
+import TrainingControls, { useTrainingAnimation } from './TrainingPlayer';
 import {
   resolveRoles,
   validateModelSpec,
@@ -266,6 +268,15 @@ function QuadraticDemo({
     [data, useLog],
   );
 
+  // Training animation (feature 11): progressive curve plus a marker on the current iteration.
+  const anim = useTrainingAnimation(
+    iterations,
+    JSON.stringify([alpha, iterations, theta0, sigma, seed]),
+  );
+  const frame = Math.min(anim.iter, chartData.length - 1);
+  const shownData = anim.engaged ? chartData.slice(0, frame + 1) : chartData;
+  const shownLoss = data[frame].loss;
+
   const diverged = last.loss >= LOSS_CLAMP || Math.abs(last.theta) >= THETA_CLAMP;
 
   /* ---- Render ------------------------------------------------------------ */
@@ -458,7 +469,7 @@ function QuadraticDemo({
             >
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
-                  data={chartData}
+                  data={shownData}
                   margin={{ top: 8, right: 16, bottom: 24, left: 8 }}
                 >
                   <CartesianGrid stroke="#e5e5e5" strokeDasharray="3 3" />
@@ -535,10 +546,21 @@ function QuadraticDemo({
                     dot={iterations <= 60 ? { r: 2.5 } : false}
                     isAnimationActive={false}
                   />
+                  {anim.engaged && (
+                    <ReferenceDot
+                      x={frame}
+                      y={chartData[frame][view]}
+                      r={5}
+                      fill="#059669"
+                      stroke="#ffffff"
+                    />
+                  )}
                 </LineChart>
               </ResponsiveContainer>
             </div>
           </div>
+
+          <TrainingControls anim={anim} iterations={iterations} loss={formatNum(shownLoss)} />
 
           {diverged && (
             <p className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800">

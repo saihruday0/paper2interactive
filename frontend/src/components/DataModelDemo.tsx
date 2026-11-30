@@ -6,6 +6,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceDot,
   Scatter,
   ScatterChart,
   Tooltip,
@@ -19,6 +20,7 @@ import { runLogistic } from '@/lib/models/logistic';
 import { resolveRoles, valueForRole, type Role } from '@/lib/models/spec';
 import type { InteractiveConfig, ModelSpec } from '@/types/paper';
 import { SourceChip } from './SourceChip';
+import TrainingControls, { useTrainingAnimation } from './TrainingPlayer';
 
 const ROLE_HINT: Record<Role, string> = {
   learning_rate: 'Step size α',
@@ -131,6 +133,16 @@ export default function DataModelDemo({ config, spec }: DataModelDemoProps) {
   );
 
   const result = (linear ?? logistic)!;
+
+  // Training animation (feature 11): the shown iteration comes from the stepper.
+  const anim = useTrainingAnimation(
+    iterations,
+    JSON.stringify([isLinear, learningRate, iterations, noise, nPoints, regularization, seed]),
+  );
+  const frame = Math.min(anim.iter, result.trajectory.length - 1);
+  const shownLoss = result.curve[Math.min(frame, result.curve.length - 1)].loss;
+  const lin = linear ? linear.trajectory[frame] : null;
+  const log = logistic ? logistic.trajectory[frame] : null;
   const status = STATUS_UI[result.status];
   const hasDataRole = parameters.some(
     (p) => roles[p.name] === 'noise' || roles[p.name] === 'n_points',
@@ -139,25 +151,25 @@ export default function DataModelDemo({ config, spec }: DataModelDemoProps) {
   /* ---- Data / fit series ------------------------------------------------- */
 
   const fitLine = useMemo(() => {
-    if (linear) {
-      return [-3, 3].map((x) => ({ x, y: linear.w * x + linear.b }));
+    if (linear && lin) {
+      return [-3, 3].map((x) => ({ x, y: lin.w * x + lin.b }));
     }
-    if (logistic) {
+    if (logistic && log) {
       const lim = Math.max(
         2,
         ...logistic.points.map((p) => Math.max(Math.abs(p.x1), Math.abs(p.x2))),
       );
-      if (Math.abs(logistic.w2) > 1e-9) {
-        return [-lim, lim].map((x) => ({ x, y: -(logistic.w1 * x + logistic.b) / logistic.w2 }));
+      if (Math.abs(log.w2) > 1e-9) {
+        return [-lim, lim].map((x) => ({ x, y: -(log.w1 * x + log.b) / log.w2 }));
       }
-      const x = Math.abs(logistic.w1) > 1e-9 ? -logistic.b / logistic.w1 : 0;
+      const x = Math.abs(log.w1) > 1e-9 ? -log.b / log.w1 : 0;
       return [
         { x, y: -lim },
         { x, y: lim },
       ];
     }
     return [];
-  }, [linear, logistic]);
+  }, [linear, logistic, lin, log]);
 
   const limit = useMemo(
     () =>
@@ -400,10 +412,21 @@ export default function DataModelDemo({ config, spec }: DataModelDemoProps) {
                     dot={false}
                     isAnimationActive={false}
                   />
+                  {anim.engaged && (
+                    <ReferenceDot
+                      x={frame}
+                      y={shownLoss}
+                      r={5}
+                      fill="#059669"
+                      stroke="#ffffff"
+                    />
+                  )}
                 </LineChart>
               </ResponsiveContainer>
             </div>
           </div>
+
+          <TrainingControls anim={anim} iterations={iterations} loss={formatNum(shownLoss)} />
 
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {stats.map(([k, v]) => (

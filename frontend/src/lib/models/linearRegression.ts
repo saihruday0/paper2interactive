@@ -31,6 +31,8 @@ export interface LinearResult {
   w: number;
   b: number;
   finalLoss: number;
+  /** Parameters after iteration 0..T (same length as `curve`), for animation. */
+  trajectory: { w: number; b: number }[];
   /** Loss of the closed-form optimum, the floor gradient descent approaches. */
   optimalLoss: number;
   status: FitStatus;
@@ -71,6 +73,7 @@ export function runLinear(inp: LinearInputs): LinearResult {
   const curve: { iter: number; loss: number }[] = [
     { iter: 0, loss: lossOf(pts, w, b, lambda) },
   ];
+  const trajectory = [{ w, b }];
   for (let t = 1; t <= T; t++) {
     let gw = lambda * w;
     let gb = 0;
@@ -87,11 +90,16 @@ export function runLinear(inp: LinearInputs): LinearResult {
       w = Math.max(-BLOW_UP, Math.min(BLOW_UP, Number.isFinite(w) ? w : 0));
       b = Math.max(-BLOW_UP, Math.min(BLOW_UP, Number.isFinite(b) ? b : 0));
       curve.push({ iter: t, loss });
+      trajectory.push({ w, b });
       // Stay clamped for the remaining iterations so the plot keeps its length.
-      for (let k = t + 1; k <= T; k++) curve.push({ iter: k, loss });
+      for (let k = t + 1; k <= T; k++) {
+        curve.push({ iter: k, loss });
+        trajectory.push({ w, b });
+      }
       break;
     }
     curve.push({ iter: t, loss });
+    trajectory.push({ w, b });
   }
 
   // Closed-form ridge optimum.
@@ -111,5 +119,5 @@ export function runLinear(inp: LinearInputs): LinearResult {
     status = "converged";
   else status = "converging";
 
-  return { points: pts, curve, w, b, finalLoss, optimalLoss, status };
+  return { points: pts, curve, trajectory, w, b, finalLoss, optimalLoss, status };
 }
