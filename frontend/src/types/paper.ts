@@ -349,3 +349,9 @@ export interface SimilarPapersOut {
   message: string;
   papers: SimilarPaper[];
 }
+
+/** Mirrors schemas.BulkDeleteOut (POST /papers/delete). */
+export interface BulkDeleteOut {
+  deleted: string[];
+  not_found: string[];
+}

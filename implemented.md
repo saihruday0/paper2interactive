@@ -189,6 +189,17 @@ This compares what was built against the original feature list in `ROADMAP.md`. 
 
 ---
 
-## 16. Local model mode: not implemented
+## 16. Bulk select and delete in the library: done
+
+**What you get.** In the library you can tick any papers (or Select all) and press "Delete selected (N)"; one confirmation shows the count, then they are removed together.
+
+**How it differs from before.**
+- Selection is no longer limited to 4 ready papers. That limit now applies only to the Compare button, which still needs 2 to 4 ready papers.
+- If the request fails, nothing is removed and your selection is kept so you can retry.
+- At most 100 papers per request.
+
+---
+
+## 17. Local model mode: not implemented
 
 Nothing has been started. The plan (a locally run Ollama model split into small single-purpose agents for sections, visuals, verification and quizzes, within an 8 GB graphics-card budget) is unchanged, and it remains last in the build order. Several earlier features were built with it in mind: every AI call goes through a small number of replaceable steps, each with an offline fallback and source checking, which should make adding a local provider mostly a matter of plugging in.

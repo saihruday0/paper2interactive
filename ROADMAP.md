@@ -177,7 +177,16 @@ The LLM returns validated **data only** (never code, SVG or HTML) describing a d
 - Tests: Vitest/pytest for the demo quiz, a unit test for the report generation using a mocked pipeline (no network), and CI itself passing.
 - `TESTING.md`, `CLAUDE.md` and `implemented.md` are updated to match.
 
-## 16. Local model mode (last)
+## 16. Bulk select and delete in the library
+**Status:** done
+
+**Acceptance criteria**
+- Any paper (ready, processing or failed) can be selected, with a Select all checkbox; Compare still needs 2-4 ready papers.
+- "Delete selected (N)" opens one confirmation with the count; Cancel does nothing.
+- `POST /api/papers/delete` takes up to 100 ids, deletes them with cascade, reports `deleted` and `not_found`, ignores duplicates and rejects empty or oversized lists with 422.
+- Tests: pytest (cascade, unknown ids, duplicates, bounds), Vitest (select all, confirm, cancel, failure keeps selection), Playwright (select two, delete, gone after reload).
+
+## 17. Local model mode (last)
 **Status:** todo
 **Target hardware:** laptop with RTX 4060 8 GB VRAM, 16 GB RAM.
 

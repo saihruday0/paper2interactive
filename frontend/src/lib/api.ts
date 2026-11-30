@@ -2,6 +2,7 @@ import type {
   AnalyticsOut,
   AskResponse,
   AskTurn,
+  BulkDeleteOut,
   LevelOut,
   PrerequisitesOut,
   ReadingLevel,
@@ -158,6 +159,11 @@ export async function listPapers(): Promise<PaperSummary[]> {
     headers: { Accept: "application/json" },
     cache: "no-store",
   });
+}
+
+/** Deletes several papers in one request. POST {API_BASE_URL}/papers/delete */
+export function deletePapers(ids: string[]): Promise<BulkDeleteOut> {
+  return request<BulkDeleteOut>(`${API_BASE_URL}/papers/delete`, postJson({ ids }));
 }
 
 /** Deletes a paper and its sections. DELETE {API_BASE_URL}/paper/{id} (204). */

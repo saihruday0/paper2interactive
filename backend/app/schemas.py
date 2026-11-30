@@ -456,3 +456,17 @@ class PrerequisitesOut(BaseModel):
     # None = nothing could be derived honestly; the UI then shows nothing.
     visual: Optional[VisualExplanation] = None
     source: Literal["llm", "mock"] = "mock"
+
+
+# --- Bulk delete (library) ----------------------------------------------------- #
+
+MAX_BULK_DELETE = 100
+
+
+class BulkDeleteIn(BaseModel):
+    ids: List[str] = Field(..., min_length=1, max_length=MAX_BULK_DELETE)
+
+
+class BulkDeleteOut(BaseModel):
+    deleted: List[str]
+    not_found: List[str]

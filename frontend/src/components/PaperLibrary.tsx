@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, Loader2, Trash2 } from "lucide-react";
 
-import { ApiError, deletePaper, listPapers } from "@/lib/api";
+import { ApiError, deletePaper, deletePapers, listPapers } from "@/lib/api";
 import type { PaperSummary } from "@/types/paper";
 
 const POLL_MS = 2000;
@@ -26,14 +26,14 @@ function formatDate(epochSeconds: number): string {
 export default function PaperLibrary() {
   const [papers, setPapers] = useState<PaperSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<PaperSummary | null>(null);
+  const [confirming, setConfirming] = useState<PaperSummary[] | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
 
   const toggle = (id: string) =>
     setSelected((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_COMPARE ? [...prev, id] : prev,
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
 
   const refresh = useCallback(async () => {
@@ -80,17 +80,28 @@ export default function PaperLibrary() {
     setDeleting(true);
     setDeleteError(null);
     try {
-      await deletePaper(confirming.paper_id);
-      const gone = confirming.paper_id;
-      setPapers((prev) => prev?.filter((p) => p.paper_id !== gone) ?? prev);
-      setSelected((prev) => prev.filter((x) => x !== gone));
+      const ids = confirming.map((p) => p.paper_id);
+      // One paper uses the single endpoint; several go in one bulk request.
+      if (ids.length === 1) await deletePaper(ids[0]);
+      else await deletePapers(ids);
+      setPapers((prev) => prev?.filter((p) => !ids.includes(p.paper_id)) ?? prev);
+      setSelected((prev) => prev.filter((x) => !ids.includes(x)));
       setConfirming(null);
     } catch (err) {
-      setDeleteError(err instanceof ApiError ? err.message : "Could not delete the paper.");
+      setDeleteError(
+        err instanceof ApiError ? err.message : "Could not delete the selected papers.",
+      );
     } finally {
       setDeleting(false);
     }
   };
+
+  const selectedPapers = (papers ?? []).filter((p) => selected.includes(p.paper_id));
+  const allSelected = !!papers && papers.length > 0 && selected.length === papers.length;
+  const canCompare =
+    selectedPapers.length >= 2 &&
+    selectedPapers.length <= MAX_COMPARE &&
+    selectedPapers.every((p) => p.status === "complete");
 
   return (
     <main className="mx-auto min-h-screen max-w-[900px] px-4 py-10 text-neutral-900 sm:px-6">
@@ -119,25 +130,45 @@ export default function PaperLibrary() {
         </p>
       )}
 
-      {papers && papers.some((p) => p.status === "complete") && (
-        <div className="mt-6 flex items-center justify-between gap-3 text-[11px] text-neutral-600">
-          <span>Select 2 to {MAX_COMPARE} ready papers to compare them side by side.</span>
-          {selected.length >= 2 ? (
-            <Link
-              href={`/compare?ids=${selected.map(encodeURIComponent).join(",")}`}
-              className="rounded-full bg-neutral-900 px-4 py-1.5 font-medium text-white hover:bg-black"
+      {papers && papers.length > 0 && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-[11px] text-neutral-600">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={allSelected}
+              onChange={() => setSelected(allSelected ? [] : papers.map((p) => p.paper_id))}
+            />
+            Select all
+          </label>
+          <span>
+            Select 2 to {MAX_COMPARE} ready papers to compare, or any papers to delete.
+          </span>
+          <span className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={selected.length === 0}
+              onClick={() => setConfirming(selectedPapers)}
+              className="rounded-full border border-red-200 px-4 py-1.5 font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:text-neutral-400 disabled:hover:bg-transparent"
             >
-              Compare ({selected.length})
-            </Link>
-          ) : (
-            <span
-              role="link"
-              aria-disabled="true"
-              className="rounded-full bg-neutral-200 px-4 py-1.5 font-medium text-neutral-500"
-            >
-              Compare ({selected.length})
-            </span>
-          )}
+              Delete selected ({selected.length})
+            </button>
+            {canCompare ? (
+              <Link
+                href={`/compare?ids=${selected.map(encodeURIComponent).join(",")}`}
+                className="rounded-full bg-neutral-900 px-4 py-1.5 font-medium text-white hover:bg-black"
+              >
+                Compare ({selected.length})
+              </Link>
+            ) : (
+              <span
+                role="link"
+                aria-disabled="true"
+                className="rounded-full bg-neutral-200 px-4 py-1.5 font-medium text-neutral-500"
+              >
+                Compare ({selected.length})
+              </span>
+            )}
+          </span>
         </div>
       )}
 
@@ -151,12 +182,8 @@ export default function PaperLibrary() {
             >
               <input
                 type="checkbox"
-                aria-label={`Select ${paper.title} for comparison`}
+                aria-label={`Select ${paper.title}`}
                 checked={selected.includes(paper.paper_id)}
-                disabled={
-                  paper.status !== "complete" ||
-                  (!selected.includes(paper.paper_id) && selected.length >= MAX_COMPARE)
-                }
                 onChange={() => toggle(paper.paper_id)}
                 className="shrink-0"
               />
@@ -200,7 +227,7 @@ export default function PaperLibrary() {
 
               <button
                 type="button"
-                onClick={() => setConfirming(paper)}
+                onClick={() => setConfirming([paper])}
                 aria-label={`Delete ${paper.title}`}
                 className="shrink-0 rounded-lg p-2 text-neutral-500 hover:bg-red-50 hover:text-red-700"
               >
@@ -220,10 +247,12 @@ export default function PaperLibrary() {
             className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl"
           >
             <h2 id="delete-title" className="text-[14px] font-semibold">
-              Delete this paper?
+              {confirming.length === 1 ? "Delete this paper?" : `Delete ${confirming.length} papers?`}
             </h2>
             <p className="mt-2 text-[12px] leading-5 text-neutral-600">
-              &ldquo;{confirming.title}&rdquo; and its processed sections will be permanently removed.
+              {confirming.length === 1
+                ? `\u201c${confirming[0].title}\u201d and its processed sections will be permanently removed.`
+                : `${confirming.length} papers and their processed sections will be permanently removed.`}
             </p>
             {deleteError && (
               <p role="alert" className="mt-3 text-[11px] text-red-700">

@@ -473,3 +473,31 @@ test("demo paper: quizzes and the understanding dashboard work with no upload", 
   await expect(page.getByRole("img", { name: /^Pre score \d+%$/ })).toBeVisible();
   expect(await page.getByRole("row").count()).toBeGreaterThan(1);
 });
+
+test("library: select several papers and delete them in one go", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Choose a research paper PDF").setInputFiles([
+    path.join(FIXTURES, "five_page_paper.pdf"),
+    path.join(FIXTURES, "five_page_paper.pdf"),
+    path.join(FIXTURES, "five_page_paper.pdf"),
+  ]);
+  await expect(page.getByText("Uploads finished")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: "View library" }).click();
+
+  const rows = page.getByTestId("library-row");
+  await expect(rows.first()).toBeVisible();
+  const before = await rows.count();
+  expect(before).toBeGreaterThanOrEqual(3);
+
+  // Newest first: select the top two, whatever their processing state.
+  await rows.nth(0).getByRole("checkbox").check();
+  await rows.nth(1).getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Delete selected (2)" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Delete 2 papers?");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+
+  await expect(rows).toHaveCount(before - 2);
+  await page.reload();
+  await expect(rows).toHaveCount(before - 2);
+});

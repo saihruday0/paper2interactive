@@ -8,9 +8,9 @@ Run on **2026-11-30** against commit `8fcc6ce` plus the uncommitted feature 13-1
 
 | Layer | Tool | Command (from) | Tests | Result | Time |
 | --- | --- | --- | --- | --- | --- |
-| Backend | pytest | `.\venv\Scripts\python -m pytest` (`backend/`) | 235 | all passed | 144.1 s |
-| Frontend | Vitest | `npm test` (`frontend/`) | 235 in 23 files | all passed | 9 s |
-| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 23 | all passed | 1.7 min |
+| Backend | pytest | `.\venv\Scripts\python -m pytest` (`backend/`) | 238 | all passed | 153.4 s |
+| Frontend | Vitest | `npm test` (`frontend/`) | 238 in 23 files | all passed | 9 s |
+| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 24 | all passed | 1.7 min |
 | Lint | ESLint | `npm run lint` (`frontend/`) | n/a | 0 errors | n/a |
 
 The e2e run used Playwright's own servers: a production build of the frontend, and a backend with the LLM keys blanked (mock path), a throwaway SQLite file and `S2_ENABLED=0`. Nothing was reused from a dev server.
@@ -51,7 +51,7 @@ npx playwright install chromium
 
 ## What each layer covers
 
-### Backend (pytest, 235 tests in 17 files, `backend/tests/`)
+### Backend (pytest, 238 tests in 17 files, `backend/tests/`)
 
 | File | Tests | Covers |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ npx playwright install chromium
 | `test_evaluate_script.py` | 4 | `scripts/evaluate_papers.py`: report content, one crashing paper does not stop the rest, refuses to run without a key, offline pipeline run |
 | `test_similar.py` | 23 | Response parsing (drops unusable and unsafe-link items), title matching, `unmatched` vs `unavailable`, HTTP layer (timeouts, 429, 500, bad JSON, 404), API-key header, cache lifetimes, switched-off mode, network guard |
 
-### Frontend (Vitest + React Testing Library, 235 tests in 23 files, beside the sources)
+### Frontend (Vitest + React Testing Library, 238 tests in 23 files, beside the sources)
 
 | File | Tests | Covers |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ npx playwright install chromium
 | `src/lib/demoQuiz.test.ts` | 4 | Demo quiz: disjoint pre/post halves, verbatim quotes, no answers served, scoring, deterministic grading, dashboard rollup |
 | `src/components/SimilarPapers.test.tsx` | 6 | Suggestions, loading, unmatched, unavailable, request failure, empty |
 
-### End-to-end (Playwright, 23 scenarios in `frontend/e2e/reader.spec.ts`)
+### End-to-end (Playwright, 24 scenarios in `frontend/e2e/reader.spec.ts`)
 
 1. Upload a paper, reader loads with sections and simulation, and survives a reload.
 2. Clicking a source chip highlights the cited sentence on its page.
@@ -125,6 +125,7 @@ npx playwright install chromium
 21. Ask the paper: an answer with a citation that highlights the source, and a refusal for an off-topic question.
 22. Level switch changes the section summaries and persists across a reload; prerequisites are shown.
 23. Demo paper: quiz and understanding dashboard work with no upload.
+24. Library: select two papers and delete them in one go; they stay gone after a reload.
 
 ## Fixtures
 

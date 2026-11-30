@@ -20,7 +20,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app import db
 from app.schemas import PaperData as PaperResponse
-from app.schemas import PaperProgress, PaperSummary
+from app.schemas import BulkDeleteIn, BulkDeleteOut, PaperProgress, PaperSummary
 from app.services import figure_service, processor
 from app.services.pdf_parser import PDFParseError, count_pages, extract_paper_structure
 
@@ -182,6 +182,19 @@ async def delete_paper(paper_id: str) -> Response:
     if not await run_in_threadpool(db.delete_paper, paper_id):
         raise HTTPException(status_code=404, detail=f"Paper '{paper_id}' not found.")
     return Response(status_code=204)
+
+
+def _delete_many(ids: List[str]) -> BulkDeleteOut:
+    deleted: List[str] = []
+    missing: List[str] = []
+    for paper_id in dict.fromkeys(ids):  # duplicates ignored, order kept
+        (deleted if db.delete_paper(paper_id) else missing).append(paper_id)
+    return BulkDeleteOut(deleted=deleted, not_found=missing)
+
+
+@library_router.post("/delete", response_model=BulkDeleteOut)
+async def delete_papers(body: BulkDeleteIn) -> BulkDeleteOut:
+    return await run_in_threadpool(_delete_many, body.ids)
 
 
 @library_router.get("", response_model=List[PaperSummary])

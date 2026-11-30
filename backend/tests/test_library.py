@@ -122,3 +122,36 @@ def test_one_bad_upload_does_not_block_the_others(client, long_pdf, short_pdf, f
 def test_library_route_does_not_shadow_paper_routes(client):
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/paper/nope").status_code == 404
+
+
+# --- bulk delete --------------------------------------------------------------- #
+
+def test_bulk_delete_removes_papers_and_cascades(client, long_pdf, five_page_pdf):
+    a = upload(client, long_pdf).json()["paper_id"]
+    b = upload(client, five_page_pdf).json()["paper_id"]
+    keep = upload(client, long_pdf).json()["paper_id"]
+    client.get(f"/api/paper/{a}/prerequisites")  # creates a cascaded cache row
+    r = client.post("/api/papers/delete", json={"ids": [a, b]})
+    assert r.status_code == 200
+    assert r.json() == {"deleted": [a, b], "not_found": []}
+    assert [i["paper_id"] for i in client.get("/api/papers").json()] == [keep]
+    assert db.get_section_states(a) == [] and db.get_prerequisites(a) is None
+    assert client.get(f"/api/paper/{keep}").status_code == 200
+    assert db.get_section_states(keep)
+
+
+def test_bulk_delete_reports_unknown_and_ignores_duplicates(client, long_pdf):
+    pid = upload(client, long_pdf).json()["paper_id"]
+    r = client.post("/api/papers/delete", json={"ids": [pid, "nope", pid]})
+    assert r.json() == {"deleted": [pid], "not_found": ["nope"]}
+    again = client.post("/api/papers/delete", json={"ids": [pid]})
+    assert again.json() == {"deleted": [], "not_found": [pid]}
+
+
+def test_bulk_delete_bounds(client):
+    assert client.post("/api/papers/delete", json={"ids": []}).status_code == 422
+    assert client.post("/api/papers/delete", json={}).status_code == 422
+    too_many = [f"id{i}" for i in range(101)]
+    assert client.post("/api/papers/delete", json={"ids": too_many}).status_code == 422
+    ok = [f"id{i}" for i in range(100)]
+    assert client.post("/api/papers/delete", json={"ids": ok}).status_code == 200
