@@ -156,6 +156,39 @@ This compares what was built against the original feature list in `ROADMAP.md`. 
 
 ---
 
+## 13. Ask the paper: done
+
+**What you get.** A chat box under the reader. Ask a question and get a short answer plus source chips; clicking a chip highlights the exact sentence in the reader. If the paper does not answer, it says "Not in the paper." rather than guessing.
+
+**How it differs from the plan.**
+- Only the top 6 matching sentences are shown to the AI, so a question about something the keyword search cannot find is refused even if the paper covers it in other words.
+- Without an API key the answer is simply the best 1-2 matching sentences, quoted.
+- Questions are limited to 500 characters and the last 6 answered turns are sent as history. Not available on the demo paper (it has no backend).
+
+---
+
+## 14. Prerequisites and level switch: done
+
+**What you get.** A Beginner / Student / Expert switch above the reader (remembered in the browser) that changes only the section summaries, and a "Before you read" concept map. Concepts the paper explains carry a source chip; anything else is labelled "General background" and never gets a source.
+
+**How it differs from the plan.**
+- Student is the existing summary, so old papers need nothing regenerated. Beginner and Expert are made on first use and cached.
+- Without a key, Beginner is the first sentence of the section and Expert up to four sentences. The prerequisite map then only contains terms the paper itself defines ("X is ..."), and can be empty, in which case nothing is shown.
+- Not available on the demo paper.
+
+---
+
+## 15. Quality pass: done except one check
+
+**What you get.** Lint is clean. A GitHub Actions workflow runs all test suites. The demo paper now has a working quiz, explain-it-back and dashboard with no backend. `scripts/evaluate_papers.py` runs the real pipeline on PDFs you supply and writes `EVALUATION.md`.
+
+**How it differs from the plan.**
+- **The workflow has not run on GitHub yet**, so "passes on main" is unconfirmed until it is pushed.
+- **`EVALUATION.md` does not exist yet**: it needs a real API key and 3 PDFs of your choice. The script refuses to run on the mock.
+- The demo quiz is graded in the browser with the same keyword method as the offline backend grader; its results last for the browser tab.
+
+---
+
 ## 16. Local model mode: not implemented
 
 Nothing has been started. The plan (a locally run Ollama model split into small single-purpose agents for sections, visuals, verification and quizzes, within an 8 GB graphics-card budget) is unchanged, and it remains last in the build order. Several earlier features were built with it in mind: every AI call goes through a small number of replaceable steps, each with an offline fallback and source checking, which should make adding a local provider mostly a matter of plugging in.

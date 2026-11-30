@@ -57,6 +57,7 @@ export function validateVisual(raw: unknown, nSections: number): VisualExplanati
       detail: typeof n.detail === "string" ? n.detail : null,
       group: typeof n.group === "string" ? n.group : null,
       source: cleanSource(n.source),
+      origin: n.origin === "paper" || n.origin === "general" ? n.origin : null,
     });
   }
   const edgesIn = Array.isArray(raw.edges) ? raw.edges : [];

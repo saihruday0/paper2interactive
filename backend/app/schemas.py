@@ -146,6 +146,12 @@ class VisualNode(BaseModel):
     detail: Optional[str] = Field(default=None, max_length=MAX_NODE_DETAIL)
     group: Optional[str] = Field(default=None, max_length=MAX_NODE_GROUP)
     source: Optional[SourceRef] = None
+    # Prerequisite maps (feature 14): "paper" = stated in the paper (has a verified
+    # source), "general" = background knowledge from the model (never has a source).
+    origin: Optional[Literal["paper", "general"]] = None
+    # Prerequisite maps (feature 14): "paper" = stated in the paper (has a verified
+    # source), "general" = background knowledge from the model (never has a source).
+    origin: Optional[Literal["paper", "general"]] = None
 
 
 class VisualEdge(BaseModel):
@@ -392,3 +398,61 @@ class SimilarPapersOut(BaseModel):
 
 # Alias for backwards and spec compatibility
 PaperResponse = PaperData
+
+
+# --- Ask the paper (feature 13) ------------------------------------------------ #
+
+ASK_MAX_QUESTION = 500
+ASK_MAX_HISTORY = 6
+NOT_IN_PAPER = "Not in the paper."
+
+
+class AskTurn(BaseModel):
+    question: str = Field(..., max_length=ASK_MAX_QUESTION)
+    answer: str = Field(..., max_length=2000)
+
+
+class AskRequest(BaseModel):
+    question: str = Field(..., min_length=3, max_length=ASK_MAX_QUESTION)
+    history: List[AskTurn] = Field(default_factory=list, max_length=ASK_MAX_HISTORY)
+
+
+class AskResponse(BaseModel):
+    answer: str
+    citations: List[SourceRef] = Field(default_factory=list)
+    answered: bool = True
+    source: Literal["llm", "mock"] = "mock"
+
+
+# --- Levels and prerequisites (feature 14) -------------------------------------- #
+
+ReadingLevel = Literal["beginner", "student", "expert"]
+
+
+class LevelOut(BaseModel):
+    level: ReadingLevel
+    summaries: List[str]  # one per section, same order as PaperData.sections
+    source: Literal["llm", "mock", "stored"] = "mock"
+
+
+class PrerequisitesOut(BaseModel):
+    # None = nothing could be derived honestly; the UI then shows nothing.
+    visual: Optional[VisualExplanation] = None
+    source: Literal["llm", "mock"] = "mock"
+
+
+# --- Levels and prerequisites (feature 14) -------------------------------------- #
+
+ReadingLevel = Literal["beginner", "student", "expert"]
+
+
+class LevelOut(BaseModel):
+    level: ReadingLevel
+    summaries: List[str]  # one per section, same order as PaperData.sections
+    source: Literal["llm", "mock", "stored"] = "mock"
+
+
+class PrerequisitesOut(BaseModel):
+    # None = nothing could be derived honestly; the UI then shows nothing.
+    visual: Optional[VisualExplanation] = None
+    source: Literal["llm", "mock"] = "mock"

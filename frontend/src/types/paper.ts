@@ -4,6 +4,34 @@
  * to match the JSON returned by the FastAPI endpoints exactly.
  */
 
+/** Mirrors schemas.LevelOut / PrerequisitesOut (feature 14). */
+export type ReadingLevel = "beginner" | "student" | "expert";
+
+export interface LevelOut {
+  level: ReadingLevel;
+  summaries: string[];
+  source: "llm" | "mock" | "stored";
+}
+
+export interface PrerequisitesOut {
+  visual: unknown | null; // validated with validateVisual before rendering
+  source: "llm" | "mock";
+}
+
+/** Mirrors schemas.AskResponse (feature 13). */
+export interface AskResponse {
+  answer: string;
+  citations: SourceRef[];
+  /** False when the answer is the "Not in the paper." refusal. */
+  answered: boolean;
+  source: "llm" | "mock";
+}
+
+export interface AskTurn {
+  question: string;
+  answer: string;
+}
+
 /** Mirrors schemas.SourceRef. `quote` and `page_number` come from the PDF parser. */
 export interface SourceRef {
   /** 1-indexed page the quote was found on (a best guess when not verified). */
@@ -135,6 +163,8 @@ export interface VisualNode {
   /** Layer (architecture), time label (timeline) or before/after. */
   group?: string | null;
   source?: SourceRef | null;
+  /** Prerequisite maps: "general" = background knowledge, never has a source. */
+  origin?: "paper" | "general" | null;
 }
 
 export interface VisualEdge {

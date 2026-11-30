@@ -147,7 +147,7 @@ The LLM returns validated **data only** (never code, SVG or HTML) describing a d
 - Tests: fixture PDF with a known figure, table and caption (extend `make_fixtures.py`), extraction tests, cascade-delete test, KaTeX render and invalid-LaTeX Vitest tests, equation explorer hover/focus tests, and a Playwright test that a figure and its caption appear.
 
 ## 13. Ask the paper
-**Status:** todo
+**Status:** done
 
 **Acceptance criteria**
 - A chat panel on the reader page: `POST /api/paper/{id}/ask` takes a question and returns an answer plus citations (`SourceRef` with page and quote).
@@ -157,7 +157,7 @@ The LLM returns validated **data only** (never code, SVG or HTML) describing a d
 - Tests: endpoint tests for answered, unverifiable-citation and not-in-paper cases (patch a `_run_ask_sync` seam), input-bound tests, Vitest for the chat panel (loading, answer with citations, refusal, error), and a Playwright flow asking a question about the fixture paper.
 
 ## 14. Prerequisites and level switch
-**Status:** todo
+**Status:** done
 
 **Acceptance criteria**
 - A prerequisites concept map (reusing the feature 10 `concept_map` schema) of what to know before reading, with a short explainer per concept. Concepts and explainers that come from the paper carry a verified `SourceRef`; background knowledge from the LLM is labelled "General background" and has no source chip.
@@ -167,7 +167,7 @@ The LLM returns validated **data only** (never code, SVG or HTML) describing a d
 - Tests: level cache and fallback tests, endpoint test per level, prerequisite schema/sanitizer tests, Vitest for the toggle and persistence, and a Playwright test that switching level changes the displayed summary.
 
 ## 15. Quality pass
-**Status:** todo
+**Status:** in progress (the CI run on `main` cannot be confirmed until the workflow is pushed)
 
 **Acceptance criteria**
 - The 2 current `npm run lint` errors are fixed and lint reports zero errors.

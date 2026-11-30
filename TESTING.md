@@ -4,14 +4,14 @@ How Paper2Interactive is tested, how to run it, and the latest results. Commands
 
 ## Latest results
 
-Run on **2026-11-30** against commit `747e16f` plus the uncommitted feature 12 changes. Numbers are copied from the tools' own output.
+Run on **2026-11-30** against commit `8fcc6ce` plus the uncommitted feature 13-15 changes. Numbers are copied from the tools' own output.
 
 | Layer | Tool | Command (from) | Tests | Result | Time |
 | --- | --- | --- | --- | --- | --- |
-| Backend | pytest | `.\venv\Scripts\python -m pytest` (`backend/`) | 213 | all passed | 115.2 s |
-| Frontend | Vitest | `npm test` (`frontend/`) | 223 in 20 files | all passed | 7.3 s |
-| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 20 | all passed | 1.3 min |
-| Lint | ESLint | `npm run lint` (`frontend/`) | n/a | **2 errors** (see Known gaps) | n/a |
+| Backend | pytest | `.\venv\Scripts\python -m pytest` (`backend/`) | 235 | all passed | 144.1 s |
+| Frontend | Vitest | `npm test` (`frontend/`) | 235 in 23 files | all passed | 9 s |
+| End-to-end | Playwright (Chromium) | `npm run test:e2e` (`frontend/`) | 23 | all passed | 1.7 min |
+| Lint | ESLint | `npm run lint` (`frontend/`) | n/a | 0 errors | n/a |
 
 The e2e run used Playwright's own servers: a production build of the frontend, and a backend with the LLM keys blanked (mock path), a throwaway SQLite file and `S2_ENABLED=0`. Nothing was reused from a dev server.
 
@@ -51,7 +51,7 @@ npx playwright install chromium
 
 ## What each layer covers
 
-### Backend (pytest, 152 tests in 10 files, `backend/tests/`)
+### Backend (pytest, 235 tests in 17 files, `backend/tests/`)
 
 | File | Tests | Covers |
 | --- | --- | --- |
@@ -67,9 +67,12 @@ npx playwright install chromium
 | `test_visuals.py` | 22 | Visual-explanation sanitiser (dangling/duplicate edges, oversize, unknown kind, timeline and before/after rules, unverified quotes), the labelled outline-only mock path (never from page chunks, needs 3 headings), LLM seam and failure give no diagram, old stored papers still load, API result |
 | `test_figures.py` | 14 | Figure/table/uncaptioned-image extraction with captions, pages and sections, no figures for plain papers, a caption with nothing beside it or body text mentioning a figure is not a figure, garbage input and render errors give none, count cap, image endpoint (PNG, 404s), cascade delete, extraction failure never fails the upload |
 | `test_equations.py` | 25 | LaTeX sanitising (links, macros, includes, unbalanced, oversize), symbol detection, meanings only from verified paper sentences, undefined symbols have no meaning or source, no symbols for an equation that is not from the paper, LLM symbol sanitising, LaTeX and symbols flow into the paper, old data still loads |
+| `test_ask.py` | 7 | Ask the paper: verified citations, deterministic mock answer, not-in-paper refusal, unverifiable LLM citation refused, LLM failure falls back, question/history bounds, 404 |
+| `test_levels.py` | 11 | Reading levels (student = stored summaries, beginner shorter than expert, cached, unknown level 422, LLM gaps filled, failure falls back) and prerequisites (only paper-defined terms offline, general background has no source, dangling edges dropped, cached, none cached as none) |
+| `test_evaluate_script.py` | 4 | `scripts/evaluate_papers.py`: report content, one crashing paper does not stop the rest, refuses to run without a key, offline pipeline run |
 | `test_similar.py` | 23 | Response parsing (drops unusable and unsafe-link items), title matching, `unmatched` vs `unavailable`, HTTP layer (timeouts, 429, 500, bad JSON, 404), API-key header, cache lifetimes, switched-off mode, network guard |
 
-### Frontend (Vitest + React Testing Library, 223 tests in 20 files, beside the sources)
+### Frontend (Vitest + React Testing Library, 235 tests in 23 files, beside the sources)
 
 | File | Tests | Covers |
 | --- | --- | --- |
@@ -92,9 +95,12 @@ npx playwright install chromium
 | `src/components/ConceptDiagram.test.tsx` | 5 | Diagrams appear in their section; none for an invalid spec or a missing section |
 | `src/components/Understanding.test.tsx` | 7 | Quiz panel, skippable pre-quiz, explain-it-back, dashboard rendering from stored results |
 | `src/components/ComparisonTable.test.tsx` | 4 | Aligned rows for 2 and 3 papers, "Not stated in paper", source chips |
+| `src/components/AskPanel.test.tsx` | 3 | Loading then answer with citation chip, refusal and history of answered turns only, inline error |
+| `src/components/Levels.test.tsx` | 5 | Level toggle, persistence and junk values, summaries swapped without touching text or pages, prerequisite chips and "General background" label, nothing shown when none or on error |
+| `src/lib/demoQuiz.test.ts` | 4 | Demo quiz: disjoint pre/post halves, verbatim quotes, no answers served, scoring, deterministic grading, dashboard rollup |
 | `src/components/SimilarPapers.test.tsx` | 6 | Suggestions, loading, unmatched, unavailable, request failure, empty |
 
-### End-to-end (Playwright, 20 scenarios in `frontend/e2e/reader.spec.ts`)
+### End-to-end (Playwright, 23 scenarios in `frontend/e2e/reader.spec.ts`)
 
 1. Upload a paper, reader loads with sections and simulation, and survives a reload.
 2. Clicking a source chip highlights the cited sentence on its page.
@@ -116,6 +122,9 @@ npx playwright install chromium
 18. A paper without figures shows none.
 19. Equation explorer: defined symbols cite the paper, undefined ones say so.
 20. Hovering a symbol in the typeset demo equation shows its definition.
+21. Ask the paper: an answer with a citation that highlights the source, and a refusal for an off-topic question.
+22. Level switch changes the section summaries and persists across a reload; prerequisites are shown.
+23. Demo paper: quiz and understanding dashboard work with no upload.
 
 ## Fixtures
 
@@ -138,8 +147,7 @@ PDFs in `tests/fixtures/`, shared by backend tests and Playwright. They are gene
 
 ## Known gaps
 
-- **Lint fails**: `npm run lint` reports 2 errors in `frontend/src/app/page.tsx` (lines 29 and 138: `<a href="/">` instead of `<Link>`). Not touched by this report; the tests do not depend on it.
-- **No CI.** Everything is run by hand before committing.
+- **CI is defined but not yet observed passing.** `.github/workflows/ci.yml` runs pytest, lint, Vitest, build and Playwright on push and pull request, but it has not run on GitHub yet.
 - **Real LLM providers are not tested**, by design (no key or network in tests). Provider code paths are covered by patching the provider call, not by calling Gemini or OpenAI.
 - **Semantic Scholar is only tested against mocked responses**; the real API's response shape is assumed from its documentation.
 - **Frontend e2e runs Chromium only.**

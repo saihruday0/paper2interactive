@@ -413,3 +413,63 @@ test("hovering a symbol in the typeset demo equation shows its definition", asyn
   await page.locator('.katex-html [data-symbol="σ"]').first().focus();
   await expect(page.getByTestId("symbol-details")).toContainText("Not defined in the paper.");
 });
+
+test("ask the paper: answers with a citation that highlights the source, and refuses off-topic questions", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "long_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+
+  await page.getByLabel("Your question").fill("What does the learning rate control?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const answer = page.getByTestId("ask-answer").first();
+  await expect(answer).toContainText(/step size/i);
+
+  await page.getByRole("region", { name: "Ask the paper" }).getByRole("button", { name: /Locate source/ }).first().click();
+  await expect(page.getByTestId("source-text").first().locator("mark")).toBeVisible();
+
+  await page.getByLabel("Your question").fill("zebra xylophone quasar");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByTestId("ask-answer").nth(1)).toHaveText("Not in the paper.");
+});
+
+test("level switch changes the section summaries and persists; prerequisites are shown", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Choose a research paper PDF")
+    .setInputFiles(path.join(FIXTURES, "long_paper.pdf"));
+  await page.waitForURL(/\/paper\/[0-9a-f]{32}$/, { timeout: 30_000 });
+
+  await expect(page.getByTestId("prerequisites")).toContainText("Source · p.");
+  const summaries = page.getByTestId("section-summary");
+  const student = await summaries.allTextContents();
+
+  await page.getByRole("radio", { name: "Expert" }).click();
+  await expect.poll(async () => (await summaries.allTextContents()).join("|")).not.toBe(student.join("|"));
+  const expert = (await summaries.allTextContents()).join("|");
+  expect(expert.length).toBeGreaterThan(student.join("|").length - 1);
+
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Expert" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: "Beginner" }).click();
+  await expect.poll(async () => (await summaries.allTextContents()).join("|").length).toBeLessThan(expert.length);
+
+  await page.getByRole("radio", { name: "Student" }).click();
+  await expect.poll(async () => (await summaries.allTextContents()).join("|")).toBe(student.join("|"));
+});
+
+test("demo paper: quizzes and the understanding dashboard work with no upload", async ({ page }) => {
+  await page.goto("/paper/demo-gradient-descent");
+  await page.getByRole("button", { name: "Take pre-reading quiz" }).click();
+  const pre = page.getByRole("region", { name: "Pre-reading quiz" });
+  for (const q of await pre.getByRole("group").all()) {
+    await q.getByRole("radio").first().check();
+  }
+  await pre.getByRole("button", { name: "Submit answers" }).click();
+  await expect(pre.getByTestId("pre-score")).toContainText("Score:");
+
+  await page.goto("/paper/demo-gradient-descent/understanding");
+  await expect(page.getByRole("img", { name: /^Pre score \d+%$/ })).toBeVisible();
+  expect(await page.getByRole("row").count()).toBeGreaterThan(1);
+});

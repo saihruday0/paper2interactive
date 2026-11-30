@@ -4,12 +4,16 @@ import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle, ArrowLeft, Loader2, RefreshCw } from 'lucide-react';
-import { getPaper, getPaperStatus, retrySection } from '@/lib/api';
+import { getLevel, getPaper, getPaperStatus, retrySection } from '@/lib/api';
 import { DEMO_PAPER_ID } from '@/lib/demoPaper';
 import type { PaperProgress, PaperResponse } from '@/types/paper';
 import ProcessingProgress from '@/components/ProcessingProgress';
 import PaperViewer from '@/components/PaperViewer';
 import InteractiveDemo from '@/components/InteractiveDemo';
+import AskPanel from '@/components/AskPanel';
+import LevelToggle from '@/components/LevelToggle';
+import Prerequisites from '@/components/Prerequisites';
+import { useReadingLevel, withSummaries } from '@/lib/level';
 import SimilarPapers from '@/components/SimilarPapers';
 import { PostReadingSection, PreQuizBanner } from '@/components/UnderstandingSteps';
 
@@ -64,6 +68,76 @@ function LoadingSkeleton() {
         <div className="mt-10 h-48 rounded-lg border border-neutral-200 bg-neutral-100/40" />
       </div>
     </div>
+  );
+}
+
+function ReadyView({ paper, isDemo }: { paper: PaperResponse; isDemo: boolean }) {
+  const [level, setLevel] = useReadingLevel();
+  const [levelState, setLevelState] = useState<{
+    key: string;
+    summaries: string[] | null;
+    error: string | null;
+  } | null>(null);
+  const key = `${paper.paper_id}:${level}`;
+
+  useEffect(() => {
+    // The student level is the stored summaries; the bundled demo has no backend.
+    if (isDemo || level === 'student') return;
+    let cancelled = false;
+    getLevel(paper.paper_id, level)
+      .then((out) => {
+        if (!cancelled) setLevelState({ key, summaries: out.summaries, error: null });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLevelState({
+            key,
+            summaries: null,
+            error: err instanceof Error ? err.message : 'Could not load this level.',
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, level, paper.paper_id, key]);
+
+  const current = level !== 'student' && levelState?.key === key ? levelState : null;
+  const busy = !isDemo && level !== 'student' && current === null;
+  const shown = withSummaries(paper, current?.summaries ?? null);
+
+  return (
+    <>
+      {!isDemo && (
+        <>
+          <LevelToggle
+            level={level}
+            onChange={setLevel}
+            busy={busy}
+            error={current?.error ?? null}
+          />
+          <Prerequisites paperId={paper.paper_id} />
+        </>
+      )}
+      <PreQuizBanner paperId={paper.paper_id} />
+      <PaperViewer
+        key={paper.paper_id}
+        paper={shown}
+        extras={!isDemo ? <AskPanel paperId={paper.paper_id} /> : undefined}
+      >
+        <InteractiveDemo
+          key={paper.paper_id}
+          config={paper.interactive_config}
+          sectionCount={paper.sections.length}
+        />
+      </PaperViewer>
+      <PostReadingSection paperId={paper.paper_id} />
+      {!isDemo && (
+        <div className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
+          <SimilarPapers paperId={paper.paper_id} />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -187,23 +261,7 @@ function PaperContent() {
       )}
 
       {state.status === 'ready' && (
-        <>
-          {/* The bundled demo has no stored quiz, so analytics need an uploaded paper. */}
-          {id !== DEMO_PAPER_ID && <PreQuizBanner paperId={state.paper.paper_id} />}
-          <PaperViewer key={state.paper.paper_id} paper={state.paper}>
-            <InteractiveDemo
-              key={state.paper.paper_id}
-              config={state.paper.interactive_config}
-              sectionCount={state.paper.sections.length}
-            />
-          </PaperViewer>
-          {id !== DEMO_PAPER_ID && <PostReadingSection paperId={state.paper.paper_id} />}
-          {id !== DEMO_PAPER_ID && (
-            <div className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
-              <SimilarPapers paperId={state.paper.paper_id} />
-            </div>
-          )}
-        </>
+        <ReadyView paper={state.paper} isDemo={id === DEMO_PAPER_ID} />
       )}
     </>
   );

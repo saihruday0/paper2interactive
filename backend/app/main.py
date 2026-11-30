@@ -71,6 +71,12 @@ def mount_routers() -> None:
     if importlib.util.find_spec("app.routers.similar") is not None:
         similar = importlib.import_module("app.routers.similar")
         app.include_router(similar.router, prefix="/api/paper", tags=["similar"])
+    if importlib.util.find_spec("app.routers.ask") is not None:
+        ask = importlib.import_module("app.routers.ask")
+        app.include_router(ask.router, prefix="/api/paper", tags=["ask"])
+    if importlib.util.find_spec("app.routers.levels") is not None:
+        levels = importlib.import_module("app.routers.levels")
+        app.include_router(levels.router, prefix="/api/paper", tags=["levels"])
 
 
 mount_routers()

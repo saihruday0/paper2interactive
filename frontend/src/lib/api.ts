@@ -1,5 +1,10 @@
 import type {
   AnalyticsOut,
+  AskResponse,
+  AskTurn,
+  LevelOut,
+  PrerequisitesOut,
+  ReadingLevel,
   ComparisonOut,
   ExplainGrade,
   ExplainPrompt,
@@ -12,6 +17,14 @@ import type {
   SimilarPapersOut,
 } from "@/types/paper";
 import { DEMO_PAPER, DEMO_PAPER_ID } from "@/lib/demoPaper";
+import {
+  demoAnalytics,
+  demoExplain,
+  demoExplainPrompts,
+  demoQuiz,
+  demoSubmit,
+  isDemo,
+} from "@/lib/demoQuiz";
 
 export const API_BASE_URL: string = (
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api"
@@ -179,6 +192,7 @@ const postJson = (body: unknown): RequestInit => ({
 
 /** The pre or post quiz (no answers). GET /paper/{id}/quiz?phase= */
 export function getQuiz(paperId: string, phase: QuizPhase): Promise<QuizOut> {
+  if (isDemo(paperId)) return Promise.resolve(demoQuiz(phase));
   return request<QuizOut>(paperUrl(paperId, `/quiz?phase=${phase}`), getJson);
 }
 
@@ -188,10 +202,12 @@ export function submitQuiz(
   phase: QuizPhase,
   answers: Record<string, number>
 ): Promise<QuizAttemptOut> {
+  if (isDemo(paperId)) return Promise.resolve(demoSubmit(phase, answers));
   return request<QuizAttemptOut>(paperUrl(paperId, `/quiz/${phase}`), postJson({ answers }));
 }
 
 export function getExplainPrompts(paperId: string): Promise<ExplainPrompt[]> {
+  if (isDemo(paperId)) return Promise.resolve(demoExplainPrompts());
   return request<ExplainPrompt[]>(paperUrl(paperId, "/explain-prompts"), getJson);
 }
 
@@ -201,6 +217,7 @@ export function explainBack(
   promptId: string,
   text: string
 ): Promise<ExplainGrade> {
+  if (isDemo(paperId)) return Promise.resolve().then(() => demoExplain(promptId, text));
   return request<ExplainGrade>(
     paperUrl(paperId, "/explain"),
     postJson({ prompt_id: promptId, text })
@@ -208,6 +225,7 @@ export function explainBack(
 }
 
 export function getAnalytics(paperId: string): Promise<AnalyticsOut> {
+  if (isDemo(paperId)) return Promise.resolve(demoAnalytics());
   return request<AnalyticsOut>(paperUrl(paperId, "/analytics"), getJson);
 }
 
@@ -217,6 +235,25 @@ export function getAnalytics(paperId: string): Promise<AnalyticsOut> {
 export function getComparison(ids: string[]): Promise<ComparisonOut> {
   const query = ids.map(encodeURIComponent).join(",");
   return request<ComparisonOut>(`${API_BASE_URL}/compare?ids=${query}`, getJson);
+}
+
+/** Per-section summaries at a reading level (cached server-side). */
+export function getLevel(paperId: string, level: ReadingLevel): Promise<LevelOut> {
+  return request<LevelOut>(paperUrl(paperId, `/levels/${level}`), getJson);
+}
+
+/** "What to know before reading" concept map, or `visual: null`. */
+export function getPrerequisites(paperId: string): Promise<PrerequisitesOut> {
+  return request<PrerequisitesOut>(paperUrl(paperId, "/prerequisites"), getJson);
+}
+
+/** Ask a question answered only from the paper's text. POST /paper/{id}/ask */
+export function askPaper(
+  paperId: string,
+  question: string,
+  history: AskTurn[] = []
+): Promise<AskResponse> {
+  return request<AskResponse>(paperUrl(paperId, "/ask"), postJson({ question, history }));
 }
 
 /** Similar papers from Semantic Scholar (server-side, cached). GET /paper/{id}/similar */

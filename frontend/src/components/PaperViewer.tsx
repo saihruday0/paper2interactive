@@ -37,6 +37,8 @@ export interface PaperViewerProps {
    * When omitted, a placeholder is shown.
    */
   children?: ReactNode;
+  /** Rendered below the reader, inside the source-highlighting context (e.g. Ask the paper). */
+  extras?: ReactNode;
 }
 
 interface TocItem {
@@ -310,6 +312,7 @@ export default function PaperViewer({
   paper,
   sourceUrl,
   children,
+  extras,
 }: PaperViewerProps) {
   const { methodology, interactive_config: simulation } = paper;
 
@@ -612,7 +615,7 @@ export default function PaperViewer({
                       <h3 className="text-lg font-semibold text-neutral-900">
                         {section.section_name}
                       </h3>
-                      <p className="mt-2 max-w-3xl leading-relaxed text-neutral-700">
+                      <p data-testid="section-summary" className="mt-2 max-w-3xl leading-relaxed text-neutral-700">
                         {section.summary}
                       </p>
                       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -691,6 +694,7 @@ export default function PaperViewer({
                 )}
               </div>
             </section>
+            {extras}
           </main>
         </div>
       </div>

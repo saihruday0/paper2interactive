@@ -14,6 +14,9 @@ vi.mock("@/components/PaperViewer", () => ({
   default: () => <div>reader shown</div>,
 }));
 vi.mock("@/components/InteractiveDemo", () => ({ default: () => null }));
+vi.mock("@/components/AskPanel", () => ({ default: () => null }));
+vi.mock("@/components/Prerequisites", () => ({ default: () => null }));
+vi.mock("@/components/LevelToggle", () => ({ default: () => null }));
 vi.mock("@/components/SimilarPapers", () => ({ default: () => <div>similar papers</div> }));
 vi.mock("@/components/UnderstandingSteps", () => ({
   PreQuizBanner: () => <div>pre quiz offer</div>,
@@ -27,6 +30,7 @@ vi.mock("@/lib/api", () => ({
   getPaperStatus: (...a: unknown[]) => getPaperStatus(...a),
   getPaper: (...a: unknown[]) => getPaper(...a),
   retrySection: (...a: unknown[]) => retrySection(...a),
+  getLevel: () => new Promise(() => {}),
 }));
 
 import PaperPage from "./page";

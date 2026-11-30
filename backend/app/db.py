@@ -50,6 +50,30 @@ CREATE TABLE IF NOT EXISTS paper_facets (
     facets_json TEXT NOT NULL,
     source      TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS section_levels (
+    paper_id  TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+    level     TEXT NOT NULL,
+    data_json TEXT NOT NULL,
+    source    TEXT NOT NULL,
+    PRIMARY KEY (paper_id, level)
+);
+CREATE TABLE IF NOT EXISTS prerequisites (
+    paper_id  TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
+    data_json TEXT NOT NULL,
+    source    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS section_levels (
+    paper_id  TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+    level     TEXT NOT NULL,
+    data_json TEXT NOT NULL,
+    source    TEXT NOT NULL,
+    PRIMARY KEY (paper_id, level)
+);
+CREATE TABLE IF NOT EXISTS prerequisites (
+    paper_id  TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
+    data_json TEXT NOT NULL,
+    source    TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS similar_papers (
     paper_id   TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
     status     TEXT NOT NULL,
@@ -395,4 +419,76 @@ def save_similar(paper_id: str, status: str, items: List[Dict[str, Any]], fetche
             "INSERT OR REPLACE INTO similar_papers (paper_id, status, items_json, fetched_at) "
             "VALUES (?, ?, ?, ?)",
             (paper_id, status, json.dumps(items), fetched_at),
+        )
+
+
+# --- levels and prerequisites (feature 14): first writer wins ------------------- #
+
+def get_levels(paper_id: str, level: str) -> Optional[tuple[List[str], str]]:
+    with connect() as c:
+        row = c.execute(
+            "SELECT data_json, source FROM section_levels WHERE paper_id = ? AND level = ?",
+            (paper_id, level),
+        ).fetchone()
+    return (json.loads(row["data_json"]), row["source"]) if row else None
+
+
+def save_levels(paper_id: str, level: str, summaries: List[str], source: str) -> None:
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO section_levels (paper_id, level, data_json, source) "
+            "VALUES (?, ?, ?, ?)",
+            (paper_id, level, json.dumps(summaries), source),
+        )
+
+
+def get_prerequisites(paper_id: str) -> Optional[tuple[Optional[Dict[str, Any]], str]]:
+    with connect() as c:
+        row = c.execute(
+            "SELECT data_json, source FROM prerequisites WHERE paper_id = ?", (paper_id,)
+        ).fetchone()
+    return (json.loads(row["data_json"]), row["source"]) if row else None
+
+
+def save_prerequisites(paper_id: str, visual: Optional[Dict[str, Any]], source: str) -> None:
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO prerequisites (paper_id, data_json, source) VALUES (?, ?, ?)",
+            (paper_id, json.dumps(visual), source),
+        )
+
+
+# --- levels and prerequisites (feature 14): first writer wins ------------------- #
+
+def get_levels(paper_id: str, level: str) -> Optional[tuple[List[str], str]]:
+    with connect() as c:
+        row = c.execute(
+            "SELECT data_json, source FROM section_levels WHERE paper_id = ? AND level = ?",
+            (paper_id, level),
+        ).fetchone()
+    return (json.loads(row["data_json"]), row["source"]) if row else None
+
+
+def save_levels(paper_id: str, level: str, summaries: List[str], source: str) -> None:
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO section_levels (paper_id, level, data_json, source) "
+            "VALUES (?, ?, ?, ?)",
+            (paper_id, level, json.dumps(summaries), source),
+        )
+
+
+def get_prerequisites(paper_id: str) -> Optional[tuple[Optional[Dict[str, Any]], str]]:
+    with connect() as c:
+        row = c.execute(
+            "SELECT data_json, source FROM prerequisites WHERE paper_id = ?", (paper_id,)
+        ).fetchone()
+    return (json.loads(row["data_json"]), row["source"]) if row else None
+
+
+def save_prerequisites(paper_id: str, visual: Optional[Dict[str, Any]], source: str) -> None:
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO prerequisites (paper_id, data_json, source) VALUES (?, ?, ?)",
+            (paper_id, json.dumps(visual), source),
         )

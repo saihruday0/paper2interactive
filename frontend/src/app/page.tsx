@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, FlaskConical, Loader2, Microscope, Sparkles } from "lucide-react";
 
@@ -26,14 +27,14 @@ export default function HomePage() {
       style={{ backgroundImage: "radial-gradient(ellipse 68% 410px at 1% 0%, rgba(251,146,60,0.25), transparent 76%), radial-gradient(ellipse 65% 420px at 100% 0%, rgba(56,189,248,0.25), transparent 76%), linear-gradient(180deg, transparent 0%, #fcfcfd 570px)" }}>
       <div className="relative z-10 mx-auto max-w-[1440px] px-4 pb-8 sm:px-7 lg:px-10">
         <header className="sticky top-3 z-50 mx-auto mt-3 flex h-[52px] items-center justify-between rounded-full border-b border-neutral-200/60 bg-white/70 px-4 backdrop-blur-md sm:px-6">
-          <a href="/" className="flex shrink-0 items-center gap-2">
+          <Link href="/" className="flex shrink-0 items-center gap-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-md bg-neutral-900 text-white">
               <Microscope size={15} strokeWidth={1.8} />
             </span>
             <span className="text-[14px] font-semibold tracking-[-0.055em]">
               paper2interactive
             </span>
-          </a>
+          </Link>
 
           <nav className="hidden items-center gap-7 text-[11px] text-neutral-700 md:flex">
             <a href="#workspace" className="transition-colors hover:text-black">Workspace</a>
@@ -135,7 +136,7 @@ export default function HomePage() {
         </section>
 
         <footer className="mt-3 flex flex-col justify-between gap-3 border-t border-neutral-900/10 py-5 text-[10px] text-neutral-500 sm:flex-row sm:items-center">
-          <a href="/" className="font-semibold tracking-[-0.035em] text-neutral-800">paper2interactive</a>
+          <Link href="/" className="font-semibold tracking-[-0.035em] text-neutral-800">paper2interactive</Link>
           <span>Made for curious minds and research-driven work.</span>
           <a href="#workspace" className="transition-colors hover:text-neutral-900">Back to workspace ↑</a>
         </footer>

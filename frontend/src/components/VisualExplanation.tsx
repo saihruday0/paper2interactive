@@ -24,7 +24,13 @@ const WARM = '#d97706';
  * readers; `alt_text` and the node list below carry the same information (and
  * each node's source chip) for everyone else.
  */
-export default function VisualExplanation({ visual }: { visual: VisualData }) {
+export default function VisualExplanation({
+  visual,
+  testId = 'visual-explanation',
+}: {
+  visual: VisualData;
+  testId?: string;
+}) {
   const markerId = useId();
   const layout = layoutVisual(visual);
   const pos = new Map(layout.nodes.map((p) => [p.id, p]));
@@ -54,7 +60,7 @@ export default function VisualExplanation({ visual }: { visual: VisualData }) {
 
   return (
     <figure
-      data-testid="visual-explanation"
+      data-testid={testId}
       data-kind={visual.kind}
       data-origin={visual.origin}
       className="mt-4 rounded-md border border-neutral-200/80 bg-white p-3"
