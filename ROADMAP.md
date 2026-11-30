@@ -167,7 +167,7 @@ The LLM returns validated **data only** (never code, SVG or HTML) describing a d
 - Tests: level cache and fallback tests, endpoint test per level, prerequisite schema/sanitizer tests, Vitest for the toggle and persistence, and a Playwright test that switching level changes the displayed summary.
 
 ## 15. Quality pass
-**Status:** in progress (the CI run on `main` cannot be confirmed until the workflow is pushed)
+**Status:** in progress (CI passed on `main`, run #1, 2026-11-30; only the real-key `EVALUATION.md` run is left)
 
 **Acceptance criteria**
 - The 2 current `npm run lint` errors are fixed and lint reports zero errors.

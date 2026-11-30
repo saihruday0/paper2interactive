@@ -178,12 +178,12 @@ This compares what was built against the original feature list in `ROADMAP.md`. 
 
 ---
 
-## 15. Quality pass: done except one check
+## 15. Quality pass: done except the evaluation report
 
 **What you get.** Lint is clean. A GitHub Actions workflow runs all test suites. The demo paper now has a working quiz, explain-it-back and dashboard with no backend. `scripts/evaluate_papers.py` runs the real pipeline on PDFs you supply and writes `EVALUATION.md`.
 
 **How it differs from the plan.**
-- **The workflow has not run on GitHub yet**, so "passes on main" is unconfirmed until it is pushed.
+- The workflow passed on GitHub on its first run (2026-11-30).
 - **`EVALUATION.md` does not exist yet**: it needs a real API key and 3 PDFs of your choice. The script refuses to run on the mock.
 - The demo quiz is graded in the browser with the same keyword method as the offline backend grader; its results last for the browser tab.
 

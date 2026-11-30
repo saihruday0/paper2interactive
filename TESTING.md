@@ -147,7 +147,7 @@ PDFs in `tests/fixtures/`, shared by backend tests and Playwright. They are gene
 
 ## Known gaps
 
-- **CI is defined but not yet observed passing.** `.github/workflows/ci.yml` runs pytest, lint, Vitest, build and Playwright on push and pull request, but it has not run on GitHub yet.
+- **CI passes on `main`.** `.github/workflows/ci.yml` (pytest, lint, Vitest, build, Playwright) succeeded on its first run, #1 on `c94772a`, 2026-11-30. It runs on push and pull request.
 - **Real LLM providers are not tested**, by design (no key or network in tests). Provider code paths are covered by patching the provider call, not by calling Gemini or OpenAI.
 - **Semantic Scholar is only tested against mocked responses**; the real API's response shape is assumed from its documentation.
 - **Frontend e2e runs Chromium only.**
